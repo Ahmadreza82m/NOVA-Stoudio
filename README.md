@@ -37,7 +37,7 @@ NOVA Studio is a mobile-first authoring environment for creating native Android 
 
 ## Important limitations
 
-- The phone preview is a browser-rendered approximation, not an Android emulator or pixel-identical Compose renderer. Page-level background, content padding and scrolling settings are stored in the project model for later native code generation.
+- The phone preview is a browser-rendered approximation, not an Android emulator or pixel-identical Compose renderer. The editor labels it as a browser preview. Page-level background, content padding and scrolling settings are stored in the project model for later native code generation.
 - Drag-and-drop depends on browser support; touch users can reorder siblings with the inspector controls.
 - Component styling and layout options are still a limited first slice. Responsive constraints, advanced layout systems, full asset-library workflows, font-family selection, component variants and full navigation behavior are not complete.
 - Component edits are applied against the latest project revision to reduce stale-state overwrites during rapid interactions. Undo/redo history snapshots the latest project state. Saves are single-flight: concurrent save requests share one operation, and edits made during an in-flight save are persisted in a follow-up pass before the editor reports success. These flows and IndexedDB persistence are implemented in code but have not yet been verified through browser runtime tests.
