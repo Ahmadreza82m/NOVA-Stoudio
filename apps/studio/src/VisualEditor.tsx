@@ -148,7 +148,7 @@ function makeComponent(type: ComponentKind): NovaComponent {
   return { id: uid(), type, props: defaults[type], ...( ["card", "column", "row"].includes(type) ? { children: [] } : {}) };
 }
 function LayerTree({ items, selectedId, collapsedIds, onSelect, onToggle, onReorder, depth = 0 }: { items: NovaComponent[]; selectedId: string | null; collapsedIds: Set<string>; onSelect: (id: string) => void; onToggle: (id: string) => void; onReorder: (id: string, direction: -1 | 1) => void; depth?: number }): ReactNode {
-  return <>{items.map(item => {
+  return <>{items.map((item, index) => {
     const hasChildren = Boolean(item.children?.length);
     const collapsed = collapsedIds.has(item.id);
     const title = typeof item.props.text === "string" && item.props.text.trim() ? item.props.text : item.type;
@@ -162,8 +162,8 @@ function LayerTree({ items, selectedId, collapsedIds, onSelect, onToggle, onReor
           <span className="layer-name">{title}</span><small>{item.type}</small>
         </button>
         <span className="layer-reorder">
-          <button type="button" onClick={() => onReorder(item.id, -1)} aria-label={"Move " + title + " up"} title="Move up"><ArrowUp size={12}/></button>
-          <button type="button" onClick={() => onReorder(item.id, 1)} aria-label={"Move " + title + " down"} title="Move down"><ArrowDown size={12}/></button>
+          <button type="button" disabled={index === 0} onClick={() => onReorder(item.id, -1)} aria-label={"Move " + title + " up"} title="Move up"><ArrowUp size={12}/></button>
+          <button type="button" disabled={index === items.length - 1} onClick={() => onReorder(item.id, 1)} aria-label={"Move " + title + " down"} title="Move down"><ArrowDown size={12}/></button>
         </span>
       </div>
       {hasChildren && !collapsed ? <LayerTree items={item.children ?? []} selectedId={selectedId} collapsedIds={collapsedIds} onSelect={onSelect} onToggle={onToggle} onReorder={onReorder} depth={depth + 1}/> : null}
