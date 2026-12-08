@@ -372,7 +372,7 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
       await assetRepository.save(id, file);
       const resource = { id, kind: "image" as const, name: file.name.slice(0, 160), path: `indexeddb://assets/${id}` };
       updateProject(current => ({ ...current, resources: [...current.resources, resource], updatedAt: new Date().toISOString() }));
-      updateComponents(current => updateNested(current, selected.id, item => ({ ...item, props: { ...item.props, assetId: id, text: file.name.replace(/\\.[^.]+$/, "") } })));
+      updateComponents(current => updateNested(current, selected.id, item => ({ ...item, props: { ...item.props, assetId: id, text: file.name.replace(/\.[^.]+$/, "") } })));
       setNotice("Image added to this device's local asset library.");
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not store this image."); }
     finally { setAssetBusy(false); if (imageInputRef.current) imageInputRef.current.value = ""; }
