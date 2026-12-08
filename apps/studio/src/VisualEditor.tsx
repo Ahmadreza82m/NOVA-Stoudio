@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Columns2, Copy, Eye, Image, Layers3, LayoutGrid, MousePointer2, Plus, Save, Smartphone, Trash2, Type, RectangleHorizontal, Undo2, Redo2 } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import type { NovaComponent, NovaProject } from "@nova/project-core";
-import { projectRepository } from "./lib/projectRepository";
+import { assetRepository, projectRepository } from "./lib/projectRepository";
 
 type Props = { project: NovaProject; onBack: () => void };
 type ComponentKind = "text" | "button" | "card" | "column" | "row" | "spacer" | "image";
@@ -166,7 +166,7 @@ function LayerTree({ items, selectedId, collapsedIds, onSelect, onToggle, depth 
     </div>;
   })}</>;
 }
-function PreviewComponent({ component, selectedId, onSelect, onMove, onDragStart, onDragEnd, draggedId, inRow = false }: { component: NovaComponent; selectedId: string | null; onSelect: (id: string) => void; onMove: (sourceId: string, targetId: string) => void; onDragStart: (id: string) => void; onDragEnd: () => void; draggedId: string | null; inRow?: boolean }) {
+function PreviewComponent({ component, selectedId, onSelect, onMove, onDragStart, onDragEnd, draggedId, assets, inRow = false }: { component: NovaComponent; selectedId: string | null; onSelect: (id: string) => void; onMove: (sourceId: string, targetId: string) => void; onDragStart: (id: string) => void; onDragEnd: () => void; draggedId: string | null; assets: Record<string, string>; inRow?: boolean }) {
   const p = component.props;
   const style: CSSProperties = {
     color: typeof p.color === "string" ? p.color : undefined,
@@ -196,9 +196,9 @@ function PreviewComponent({ component, selectedId, onSelect, onMove, onDragStart
     : { width: widthMode === "percent" ? `${Number(p.width ?? 100)}%` : widthMode === "fit" ? "fit-content" : "100%" };
   return <div style={wrapperStyle} className={"preview-node-wrap" + (component.id === selectedId ? " node-selected" : "") + (component.id === draggedId ? " is-dragging" : "")} draggable onDragStart={event => { event.stopPropagation(); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", component.id); onDragStart(component.id); }} onDragEnd={onDragEnd} onDragOver={event => { event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = "move"; }} onDrop={event => { event.preventDefault(); event.stopPropagation(); const sourceId = event.dataTransfer.getData("text/plain"); if (sourceId) onMove(sourceId, component.id); onDragEnd(); }}>
     <button type="button" aria-label={typeof p.accessibilityLabel === "string" && p.accessibilityLabel.trim() ? p.accessibilityLabel : label} className={"preview-element " + component.type + (component.id === selectedId ? " is-selected" : "")} style={style} onClick={() => onSelect(component.id)}>
-      {component.type === "image" ? <span className="image-placeholder"><Image size={24}/><small>{label}</small></span> : component.type === "spacer" ? <span className="spacer-hint">Spacer · {String(p.height ?? 24)} px</span> : label}
+      {component.type === "image" ? (assets[String(p.assetId ?? "")] ? <img className="preview-image-asset" src={assets[String(p.assetId)]} alt={typeof p.accessibilityLabel === "string" ? p.accessibilityLabel : label}/> : <span className="image-placeholder"><Image size={24}/><small>{label}</small></span>) : component.type === "spacer" ? <span className="spacer-hint">Spacer · {String(p.height ?? 24)} px</span> : label}
     </button>
-    {component.children?.length ? <div className={"nested-preview " + component.type} style={{ gap: typeof p.gap === "number" ? p.gap : 8, alignItems: p.childAlign === "center" ? "center" : p.childAlign === "end" ? "flex-end" : "stretch", justifyContent: p.justify === "center" ? "center" : p.justify === "end" ? "flex-end" : p.justify === "between" ? "space-between" : "flex-start" }}>{component.children.map(child => <PreviewComponent key={child.id} component={child} selectedId={selectedId} onSelect={onSelect} onMove={onMove} onDragStart={onDragStart} onDragEnd={onDragEnd} draggedId={draggedId} inRow={component.type === "row"}/>)}</div> : null}
+    {component.children?.length ? <div className={"nested-preview " + component.type} style={{ gap: typeof p.gap === "number" ? p.gap : 8, alignItems: p.childAlign === "center" ? "center" : p.childAlign === "end" ? "flex-end" : "stretch", justifyContent: p.justify === "center" ? "center" : p.justify === "end" ? "flex-end" : p.justify === "between" ? "space-between" : "flex-start" }}>{component.children.map(child => <PreviewComponent key={child.id} component={child} selectedId={selectedId} onSelect={onSelect} onMove={onMove} onDragStart={onDragStart} onDragEnd={onDragEnd} draggedId={draggedId} assets={assets} inRow={component.type === "row"}/>)}</div> : null}
     {isContainer(component) && !component.children?.length ? <div className="nested-empty">Empty container · add elements from properties</div> : null}
   </div>;
 }
@@ -214,8 +214,25 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
   const [zoom, setZoom] = useState(100);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [collapsedLayerIds, setCollapsedLayerIds] = useState<Set<string>>(new Set());
+  const [assetUrls, setAssetUrls] = useState<Record<string, string>>({});
+  const [assetBusy, setAssetBusy] = useState(false);
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const projectRef = useRef(initialProject);
   const revisionRef = useRef(0);
+  useEffect(() => {
+    let active = true;
+    const urls: Record<string, string> = {};
+    const load = async () => {
+      for (const resource of project.resources.filter(item => item.kind === "image")) {
+        const blob = await assetRepository.get(resource.id).catch(() => null);
+        if (!active) break;
+        if (blob) urls[resource.id] = URL.createObjectURL(blob);
+      }
+      if (active) setAssetUrls(urls); else Object.values(urls).forEach(URL.revokeObjectURL);
+    };
+    void load();
+    return () => { active = false; Object.values(urls).forEach(URL.revokeObjectURL); };
+  }, [project.id, project.resources]);
   function updateProject(next: NovaProject | ((current: NovaProject) => NovaProject)) {
     const current = projectRef.current;
     const updated = typeof next === "function" ? next(current) : next;
@@ -345,6 +362,35 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
     updateComponents(current => { const result = insertAfter(current, selected.id, duplicate); return result.inserted ? result.items : current; });
     selectComponent(duplicate.id);
   }
+  async function uploadImage(file?: File) {
+    if (!file || !selected || selected.type !== "image") return;
+    if (!file.type.startsWith("image/")) { setNotice("Choose a supported image file."); return; }
+    if (file.size > 15 * 1024 * 1024) { setNotice("Images must be 15 MB or smaller."); return; }
+    setAssetBusy(true); setNotice("");
+    const id = uid();
+    try {
+      await assetRepository.save(id, file);
+      const resource = { id, kind: "image" as const, name: file.name.slice(0, 160), path: `indexeddb://assets/${id}` };
+      updateProject(current => ({ ...current, resources: [...current.resources, resource], updatedAt: new Date().toISOString() }));
+      updateComponents(current => updateNested(current, selected.id, item => ({ ...item, props: { ...item.props, assetId: id, text: file.name.replace(/\\.[^.]+$/, "") } })));
+      setNotice("Image added to this device's local asset library.");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not store this image."); }
+    finally { setAssetBusy(false); if (imageInputRef.current) imageInputRef.current.value = ""; }
+  }
+  function clearImage() {
+    if (!selected || selected.type !== "image") return;
+    const assetId = String(selected.props.assetId ?? "");
+    updateComponents(current => updateNested(current, selected.id, item => { const props = { ...item.props }; delete props.assetId; return { ...item, props }; }));
+    if (assetId) {
+      const stillUsed = (items: NovaComponent[]): boolean => items.some(item => String(item.props.assetId ?? "") === assetId || stillUsed(item.children ?? []));
+      const otherPages = projectRef.current.pages.filter(item => item.id !== activePageId).some(item => stillUsed(item.components));
+      const thisPage = (projectRef.current.pages.find(item => item.id === activePageId)?.components ?? []).filter(item => item.id !== selected.id);
+      if (!otherPages && !stillUsed(thisPage)) {
+        updateProject(current => ({ ...current, resources: current.resources.filter(resource => resource.id !== assetId), updatedAt: new Date().toISOString() }));
+        void assetRepository.remove(assetId).catch(() => setNotice("Image detached, but its stored file could not be removed."));
+      }
+    }
+  }
   async function save(): Promise<boolean> {
     setSaving(true); setNotice("");
     const snapshot = projectRef.current;
@@ -382,7 +428,7 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
       </section>
       <section className="editor-canvas-panel">
         <div className="canvas-toolbar"><div><span className="editor-kicker">CANVAS</span><b>Screen preview</b></div><div className="canvas-zoom"><Eye size={14}/><input aria-label="Preview zoom" type="range" min="65" max="125" step="5" value={zoom} onChange={e => setZoom(Number(e.target.value))}/><span>{zoom}%</span></div></div>
-        <div className="canvas-stage"><div className="phone-frame" style={{ transform: `scale(${zoom / 100})`, transformOrigin: "top center", marginBottom: `${(zoom - 100) * 2.8}px` }}><div className="phone-camera"/><div className="phone-screen"><div className="preview-status"><span>9:41</span><span>•••　▰</span></div><div className="preview-appbar"><span>{page?.name ?? project.name}</span><span>⋯</span></div><div className="preview-content">{components.length === 0 ? <div className="canvas-empty"><span><MousePointer2 size={21}/></span><b>Your screen starts here</b><small>Add a component from the left panel to begin designing.</small></div> : components.map(component => <PreviewComponent key={component.id} component={component} selectedId={selectedId} onSelect={selectComponent} onMove={handleDropBefore} onDragStart={setDraggedId} onDragEnd={() => setDraggedId(null)} draggedId={draggedId}/>)}</div><div className="preview-nav"><i/><i/><i/></div></div></div></div>
+        <div className="canvas-stage"><div className="phone-frame" style={{ transform: `scale(${zoom / 100})`, transformOrigin: "top center", marginBottom: `${(zoom - 100) * 2.8}px` }}><div className="phone-camera"/><div className="phone-screen"><div className="preview-status"><span>9:41</span><span>•••　▰</span></div><div className="preview-appbar"><span>{page?.name ?? project.name}</span><span>⋯</span></div><div className="preview-content">{components.length === 0 ? <div className="canvas-empty"><span><MousePointer2 size={21}/></span><b>Your screen starts here</b><small>Add a component from the left panel to begin designing.</small></div> : components.map(component => <PreviewComponent key={component.id} component={component} selectedId={selectedId} onSelect={selectComponent} onMove={handleDropBefore} onDragStart={setDraggedId} onDragEnd={() => setDraggedId(null)} draggedId={draggedId} assets={assetUrls}/>)}</div><div className="preview-nav"><i/><i/><i/></div></div></div></div>
         <div className="canvas-footer"><span><span className="canvas-dot"/> Preview updates as you edit</span><span>{totalElements} elements</span></div>
       </section>
       <aside className="editor-inspector">
