@@ -364,7 +364,7 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
   }
   async function uploadImage(file?: File) {
     if (!file || !selected || selected.type !== "image") return;
-    if (!file.type.startsWith("image/")) { setNotice("Choose a supported image file."); return; }
+    if (!["image/png","image/jpeg","image/webp","image/gif","image/avif"].includes(file.type)) { setNotice("Choose a PNG, JPEG, WebP, GIF or AVIF image."); return; }
     if (file.size > 15 * 1024 * 1024) { setNotice("Images must be 15 MB or smaller."); return; }
     setAssetBusy(true); setNotice("");
     const id = uid();
@@ -379,17 +379,12 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
   }
   function clearImage() {
     if (!selected || selected.type !== "image") return;
-    const assetId = String(selected.props.assetId ?? "");
-    updateComponents(current => updateNested(current, selected.id, item => { const props = { ...item.props }; delete props.assetId; return { ...item, props }; }));
-    if (assetId) {
-      const stillUsed = (items: NovaComponent[]): boolean => items.some(item => String(item.props.assetId ?? "") === assetId || stillUsed(item.children ?? []));
-      const otherPages = projectRef.current.pages.filter(item => item.id !== activePageId).some(item => stillUsed(item.components));
-      const thisPage = (projectRef.current.pages.find(item => item.id === activePageId)?.components ?? []).filter(item => item.id !== selected.id);
-      if (!otherPages && !stillUsed(thisPage)) {
-        updateProject(current => ({ ...current, resources: current.resources.filter(resource => resource.id !== assetId), updatedAt: new Date().toISOString() }));
-        void assetRepository.remove(assetId).catch(() => setNotice("Image detached, but its stored file could not be removed."));
-      }
-    }
+    updateComponents(current => updateNested(current, selected.id, item => {
+      const props = { ...item.props };
+      delete props.assetId;
+      return { ...item, props };
+    }));
+    setNotice("Image removed from this element. The original remains in the project's local asset library.");
   }
   async function save(): Promise<boolean> {
     setSaving(true); setNotice("");
@@ -450,6 +445,14 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
           </>}
           {selected.type !== "spacer" && <>
             <div className="property-divider"/>
+           {selected.type === "image" && <>
+             <div className="property-divider"/>
+             <label className="property-label">Image asset</label>
+             <input ref={imageInputRef} className="asset-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" onChange={e => void uploadImage(e.target.files?.[0])}/>
+             <button className="asset-action-button" type="button" onClick={() => imageInputRef.current?.click()} disabled={assetBusy}>{assetBusy ? "Adding image…" : selected.props.assetId ? "Replace image" : "Choose image"}</button>
+             {selected.props.assetId && <button className="asset-clear-button" type="button" onClick={clearImage}>Remove image from element</button>}
+             <span className="asset-hint">Stored on this device · Maximum 15 MB per image</span>
+           </>}
             <label className="property-label">Border width <b>{Number(selected.props.borderWidth ?? 0)} px</b></label>
             <input className="property-range" type="range" min="0" max="8" value={Number(selected.props.borderWidth ?? 0)} onChange={e => updateProp("borderWidth", Number(e.target.value))}/>
             <label className="property-label">Border color</label>
