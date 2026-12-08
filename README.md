@@ -62,7 +62,9 @@ pnpm build
 
 The core suite covers project validation, versioned import/export, nested identity checks, image references, portable asset bundles and legacy bundle compatibility. These commands are available but have not yet been executed in a verified build environment.
 
-NaN
+Projects and image assets remain in the browser's IndexedDB until exported or explicitly deleted. Clearing browser site data can remove local projects; export important work regularly.
+
+The current PWA shell, manifest and service-worker registration use root-relative paths and the `/` scope. Deploy the app at the root of its own domain (for example, a Cloudflare Pages project domain) unless a future deployment configuration explicitly adds subpath support; GitHub Pages repository subpaths are not supported by the current configuration.
 
 ## Architecture
 
