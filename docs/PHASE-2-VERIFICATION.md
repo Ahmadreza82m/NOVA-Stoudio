@@ -1,0 +1,72 @@
+# Phase 2 — Visual Design Studio verification
+
+This checklist is the acceptance gate for closing Phase 2. Source implementation is not treated as verified until the relevant checks have been run in a real browser.
+
+## A. Project lifecycle
+
+- [ ] Open the studio on a clean browser profile; confirm the dashboard loads without console errors.
+- [ ] Create a project; confirm it appears in the dashboard.
+- [ ] Reload the browser; confirm the project remains available.
+- [ ] Rename a project; confirm the new name survives reload.
+- [ ] Search for a project; confirm filtering and empty results behave correctly.
+- [ ] Delete a project; confirm it disappears and its unshared local assets are cleaned up.
+
+## B. Visual editor and page management
+
+- [ ] Open a project and confirm its first page is selected.
+- [ ] Add, rename, switch between and delete pages; confirm at least one page always remains.
+- [ ] Add every supported element: Text, Button, Card, Column, Row, Image and Spacer.
+- [ ] Edit text, typography, colors, spacing, sizing, borders, opacity, shadows and accessibility labels.
+- [ ] Nest elements inside containers and confirm the layer tree mirrors the hierarchy.
+- [ ] Collapse a layer branch, select a deeply nested element and confirm its ancestors expand.
+- [ ] Reorder siblings using inspector controls on touch and drag-and-drop where supported.
+- [ ] Duplicate a nested subtree; confirm all descendant IDs are unique.
+- [ ] Undo and redo edits, including page changes and nested component operations.
+- [ ] Change preview zoom; confirm it does not modify saved project data.
+
+## C. Assets and portable projects
+
+- [ ] Add a supported image up to 15 MB; confirm it renders in the canvas.
+- [ ] Replace and detach an image; confirm the asset library and usage counts update.
+- [ ] Confirm referenced images cannot be deleted and unused images can be deleted.
+- [ ] Rename an image and confirm its name survives reload.
+- [ ] Export a project containing images; import it into a clean browser profile.
+- [ ] Confirm imported image IDs are remapped and every image still renders.
+- [ ] Attempt an invalid or incomplete bundle; confirm import fails without leaving partial project or asset records.
+- [ ] Import a legacy project without an embedded assets array; confirm backward compatibility and missing-image placeholders where applicable.
+
+## D. Saving, recovery and offline behavior
+
+- [ ] Edit a project and wait for autosave; confirm the save indicator returns to Saved.
+- [ ] Make another edit while a save is in progress; confirm the newer revision is persisted.
+- [ ] Trigger manual save while autosave is pending; confirm no conflicting writes occur.
+- [ ] Simulate a storage failure if practical; confirm the editor reports failure and does not falsely show Saved.
+- [ ] Navigate Back with unsaved changes; confirm it waits for save and remains in the editor if saving fails.
+- [ ] Refresh or close the tab with unsaved changes; confirm the browser offers its native leave-page warning.
+- [ ] Install the PWA, open it once online, then test app-shell loading offline.
+- [ ] Confirm local project data remains device/browser scoped and is not presented as cloud sync.
+
+## E. Responsive and accessibility checks
+
+- [ ] Verify narrow Android viewport (320–360 CSS px), common phone width, tablet and desktop layouts.
+- [ ] Confirm no horizontal page overflow or clipped primary actions.
+- [ ] Confirm page tabs, component library, layer tree and asset library can be reached by touch scrolling.
+- [ ] Confirm touch targets remain usable and safe-area spacing is respected.
+- [ ] Navigate interactive controls with a keyboard and verify visible focus indicators.
+- [ ] Enable reduced motion and confirm nonessential motion is suppressed.
+
+## Required technical checks
+
+Run from the repository root after dependencies are installed:
+
+```bash
+pnpm test:core
+pnpm typecheck
+pnpm build
+```
+
+Record the browser/device, date, results and any reproducible defects before closing Phase 2. A successful TypeScript check or production build does not replace the browser/device checks above.
+
+## Current verification status
+
+The core verification suite and its package script are committed. The source changes, scripts and documentation have been re-fetched from GitHub and checked for the expected content. The automated suite, workspace typecheck, production build, browser runtime and Android-device checks have not yet been executed in a verified environment. Phase 2 therefore remains **implemented but not yet verified/closed**.
