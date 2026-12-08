@@ -26,7 +26,7 @@ NOVA Studio is a mobile-first authoring environment for creating native Android 
 - Guard component duplication against the project-wide 5000-component limit.
 - Reorder elements using drag-and-drop where browser drag events are supported; inspector move controls also support touch-first use.
 - Manage multiple pages: add, select, rename and delete, while preserving at least one page. Configure each screen's background color, content padding and vertical scrolling.
-- Enforce the project limits in the editor: 200 pages, 5000 components and 64 nesting levels, rather than waiting for save-time validation.
+- Enforce the project limits in the editor: 200 pages, 5000 components and 64 nesting levels, including drag-and-drop moves of nested subtrees, rather than waiting for save-time validation.
 - Adjust preview zoom.
 - Mobile interaction polish: horizontally scrollable component/page strips, compact narrow-screen inspector layout, safe-area spacing, larger touch targets for page/history controls, visible keyboard focus rings and reduced-motion support. These responsive and accessibility styles are implemented but still require browser/device verification.
 - Undo and redo up to 100 project snapshots, with Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z shortcuts.
