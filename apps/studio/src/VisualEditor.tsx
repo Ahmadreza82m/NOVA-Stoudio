@@ -147,7 +147,7 @@ function makeComponent(type: ComponentKind): NovaComponent {
   };
   return { id: uid(), type, props: defaults[type], ...( ["card", "column", "row"].includes(type) ? { children: [] } : {}) };
 }
-function LayerTree({ items, selectedId, collapsedIds, onSelect, onToggle, depth = 0 }: { items: NovaComponent[]; selectedId: string | null; collapsedIds: Set<string>; onSelect: (id: string) => void; onToggle: (id: string) => void; depth?: number }): ReactNode {
+function LayerTree({ items, selectedId, collapsedIds, onSelect, onToggle, onReorder, depth = 0 }: { items: NovaComponent[]; selectedId: string | null; collapsedIds: Set<string>; onSelect: (id: string) => void; onToggle: (id: string) => void; onReorder: (id: string, direction: -1 | 1) => void; depth?: number }): ReactNode {
   return <>{items.map(item => {
     const hasChildren = Boolean(item.children?.length);
     const collapsed = collapsedIds.has(item.id);
@@ -161,8 +161,12 @@ function LayerTree({ items, selectedId, collapsedIds, onSelect, onToggle, depth 
           <span className={"layer-type-icon layer-" + item.type}>{item.type === "text" ? <Type size={13}/> : item.type === "image" ? <Image size={13}/> : item.type === "button" ? <RectangleHorizontal size={13}/> : <LayoutGrid size={13}/>}</span>
           <span className="layer-name">{title}</span><small>{item.type}</small>
         </button>
+        <span className="layer-reorder">
+          <button type="button" onClick={() => onReorder(item.id, -1)} aria-label={"Move " + title + " up"} title="Move up"><ArrowUp size={12}/></button>
+          <button type="button" onClick={() => onReorder(item.id, 1)} aria-label={"Move " + title + " down"} title="Move down"><ArrowDown size={12}/></button>
+        </span>
       </div>
-      {hasChildren && !collapsed ? <LayerTree items={item.children ?? []} selectedId={selectedId} collapsedIds={collapsedIds} onSelect={onSelect} onToggle={onToggle} depth={depth + 1}/> : null}
+      {hasChildren && !collapsed ? <LayerTree items={item.children ?? []} selectedId={selectedId} collapsedIds={collapsedIds} onSelect={onSelect} onToggle={onToggle} onReorder={onReorder} depth={depth + 1}/> : null}
     </div>;
   })}</>;
 }
@@ -505,7 +509,7 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
         <div className="library-note"><Layers3 size={16}/><span>Elements are stored in your project model and can be edited at any time.</span></div>
         <div className="layer-panel">
           <div className="layer-panel-heading"><div><span className="editor-kicker">HIERARCHY</span><b>Layers</b></div><span>{totalElements}</span></div>
-          {components.length ? <div className="layer-tree"><LayerTree items={components} selectedId={selectedId} collapsedIds={collapsedLayerIds} onSelect={selectComponent} onToggle={toggleLayer}/></div> : <div className="layer-empty">Your screen has no layers yet.</div>}
+          {components.length ? <div className="layer-tree"><LayerTree items={components} selectedId={selectedId} collapsedIds={collapsedLayerIds} onSelect={selectComponent} onToggle={toggleLayer} onReorder={(id, direction) => { setSelectedId(id); updateComponents(current => moveNested(current, id, direction)); }}/></div> : <div className="layer-empty">Your screen has no layers yet.</div>}
         </div>
       </section>
       <section className="editor-canvas-panel">
