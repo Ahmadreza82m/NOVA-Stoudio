@@ -53,4 +53,4 @@ assert.throws(() => core.serializeProjectBundle(imageProject, [
 const legacyEnvelope = JSON.stringify({ format: "nova-studio-project", formatVersion: 1, project });
 assert.deepEqual(core.parseProjectBundle(legacyEnvelope).assets, [], "legacy bundles without an assets field should remain importable");
 
-console.log("NOVA Project Core checks passed (10 assertions groups).");
+console.log("NOVA Project Core checks passed (11 assertion groups).");
