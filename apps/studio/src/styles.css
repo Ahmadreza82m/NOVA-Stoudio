@@ -88,3 +88,44 @@
 .page-inspector-intro svg{color:#7c89c1}
 .page-inspector-intro b{font-size:10px;color:#48536d}
 .page-inspector-intro span{flex-basis:100%;font-size:9px;line-height:1.5}
+
+
+/* Mobile ergonomics, keyboard access and motion preferences */
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{overflow-x:hidden;-webkit-tap-highlight-color:transparent}
+button,input,textarea,select{font:inherit}
+button{touch-action:manipulation}
+button:focus-visible,[role="button"]:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #8797e8;outline-offset:2px}
+:disabled{cursor:not-allowed}
+.page-tabs,.component-library,.layer-tree,.asset-library-grid{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+@media(max-width:650px){
+  .editor-shell{padding-bottom:max(22px,env(safe-area-inset-bottom))}
+  .editor-topbar{padding-left:max(11px,env(safe-area-inset-left));padding-right:max(11px,env(safe-area-inset-right))}
+  .editor-project-title{flex:1}
+  .editor-project-title strong{max-width:min(34vw,180px)}
+  .editor-actions{flex:none}
+  .editor-layout{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+  .canvas-stage{min-height:unset;max-height:none;padding:18px 8px 22px}
+  .phone-frame{width:min(100%,292px)}
+  .phone-screen{min-height: min(500px, calc(100svh - 230px))}
+  .editor-inspector{scroll-margin-top:68px}
+  .asset-library-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .page-tabs{scrollbar-width:thin}
+  .component-library{scrollbar-width:thin}
+  .library-item{min-height:48px}
+  .page-tab,.add-page-button,.page-actions button,.history-button{min-height:36px}
+}
+@media(max-width:380px){
+  .editor-project-title strong{max-width:27vw}
+  .save-state{max-width:48px;overflow:hidden;white-space:nowrap}
+  .editor-save{padding:8px 9px}
+  .editor-heading h1{font-size:21px}
+  .canvas-zoom input{width:48px}
+  .editor-inspector{padding:11px}
+  .inspector-fields{grid-template-columns:minmax(0,1fr)}
+  .inspector-fields .property-divider,.inspector-fields .element-actions{grid-column:1}
+  .asset-library-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
