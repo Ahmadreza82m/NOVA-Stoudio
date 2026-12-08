@@ -287,9 +287,23 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
   const selected = useMemo(() => findNested(components, selectedId), [components, selectedId]);
   const selectedPosition = useMemo(() => getSiblingPosition(components, selectedId), [components, selectedId]);
   const totalElements = useMemo(() => countNested(components), [components]);
+  function updatePageSetting(key: "backgroundColor", value: string): void;
+  function updatePageSetting(key: "contentPadding", value: number): void;
+  function updatePageSetting(key: "scrollable", value: boolean): void;
   function updatePageSetting(key: "backgroundColor" | "contentPadding" | "scrollable", value: string | number | boolean) {
     if (!page) return;
-    updateProject(current => ({ ...current, pages: current.pages.map(item => item.id === page.id ? { ...item, settings: { ...item.settings, [key]: value } } : item), updatedAt: new Date().toISOString() }));
+    updateProject(current => ({
+      ...current,
+      pages: current.pages.map(item => {
+        if (item.id !== page.id) return item;
+        const settings = { ...item.settings };
+        if (key === "backgroundColor") settings.backgroundColor = value as string;
+        else if (key === "contentPadding") settings.contentPadding = value as number;
+        else settings.scrollable = value as boolean;
+        return { ...item, settings };
+      }),
+      updatedAt: new Date().toISOString()
+    }));
   }
   function updateComponents(change: NovaComponent[] | ((current: NovaComponent[]) => NovaComponent[])) {
     updateProject(current => {
