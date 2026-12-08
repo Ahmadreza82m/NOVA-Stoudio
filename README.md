@@ -52,6 +52,16 @@ pnpm install
 pnpm dev
 ```
 
+Run the dependency-light project-model verification suite after installing dependencies:
+
+```bash
+pnpm test:core
+pnpm typecheck
+pnpm build
+```
+
+The core suite covers project validation, versioned import/export, nested identity checks, image references, portable asset bundles and legacy bundle compatibility. These commands are available but have not yet been executed in a verified build environment.
+
 Projects remain in the browser's IndexedDB until exported. Clearing browser site data can remove local projects; export important work regularly.
 
 ## Architecture
