@@ -57,7 +57,7 @@ export function validateProject(value: unknown): string[] {
         else if (componentIds.has(component.id)) errors.push(`Duplicate component ID: ${component.id}`);
         else componentIds.add(component.id);
         if (typeof component.type !== "string" || !component.type.trim()) errors.push(`${label} needs a component type.`);
-        if (!isRecord(component.props)) errors.push(`${label} properties must be an object.`);
+        if (!isRecord(component.props)) errors.push(`${label} properties must be an object.`);\n        else if (component.props.assetId !== undefined) {\n          if (typeof component.props.assetId !== "string" || !validId(component.props.assetId)) errors.push(`${label} has an invalid image asset reference.`);\n          else referencedAssetIds.add(component.props.assetId);\n        }
         if (component.children !== undefined) {
           if (!Array.isArray(component.children)) errors.push(`${label} children must be an array.`);
           else validateComponents(component.children, pageLabel, `nested in ${component.id}`, depth + 1);
@@ -139,7 +139,7 @@ export function parseProjectBundle(raw: string): ParsedProjectBundle {
   const errors = validateProject(parsed.project);
   if (errors.length) throw new Error(errors.join("\\n"));
   const project = parsed.project as NovaProject;
-  const rawAssets = parsed.assets === undefined ? [] : parsed.assets;
+  const rawAssets = parsed.assets === undefined ? [] : parsed.assets;\n  const hasEmbeddedAssets = parsed.assets !== undefined;
   if (!Array.isArray(rawAssets) || rawAssets.length > 1000) throw new Error("Project image assets must be an array containing no more than 1000 items.");
   const seen = new Set<string>();
   const assets: PortableProjectAsset[] = [];
@@ -150,5 +150,5 @@ export function parseProjectBundle(raw: string): ParsedProjectBundle {
     seen.add(item.id);
     assets.push({ id: item.id, mimeType: item.mimeType, dataBase64: item.dataBase64 });
   }
-  return { project, assets };
+  if (hasEmbeddedAssets) {\n    const missing = project.resources.filter(resource => resource.kind === "image" && !seen.has(resource.id));\n    if (missing.length) throw new Error(`The project bundle is missing image files: ${missing.map(item => item.name).join(", ")}.`);\n  }\n  return { project, assets };
 }
