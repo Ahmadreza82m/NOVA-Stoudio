@@ -14,7 +14,7 @@ export interface NovaProject {
 export interface NovaPage { id: string; name: string; route: string; components: NovaComponent[] }
 export interface NovaComponent { id: string; type: string; props: Record<string, unknown>; children?: NovaComponent[] }
 export interface NovaResource { id: string; kind: "image" | "icon" | "font" | "file"; name: string; path: string }
-export interface ProjectEnvelope { format: "nova-studio-project"; formatVersion: 1; project: NovaProject }
+export interface ProjectEnvelope { format: "nova-studio-project"; formatVersion: 1; project: NovaProject; assets?: PortableProjectAsset[] }
 
 const uuid = () => globalThis.crypto?.randomUUID?.() ?? `nova-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 export function createEmptyProject(name = "Untitled project"): NovaProject {
