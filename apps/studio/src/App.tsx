@@ -27,13 +27,17 @@ function App() {
     if (!window.confirm(`Delete “${project.name}”? This cannot be undone.`)) return;
     const sharedAssetIds = new Set(projects.filter(item => item.id !== project.id).flatMap(item => item.resources.filter(resource => resource.kind === "image").map(resource => resource.id)));
     const assetsToDelete = project.resources.filter(resource => resource.kind === "image" && !sharedAssetIds.has(resource.id));
-    await projectRepository.remove(project.id);
-    const cleanup = await Promise.all(assetsToDelete.map(resource => assetRepository.remove(resource.id).then(() => true).catch(() => false)));
-    await refresh();
-    setMenuId(null);
-    setNotice(cleanup.some(ok => !ok)
-      ? {kind:"error",text:"Project deleted, but some unused image files could not be cleaned up."}
-      : {kind:"success",text:"Project and its unused local images deleted."});
+    try {
+      await projectRepository.remove(project.id);
+      const cleanup = await Promise.all(assetsToDelete.map(resource => assetRepository.remove(resource.id).then(() => true).catch(() => false)));
+      await refresh();
+      setMenuId(null);
+      setNotice(cleanup.some(ok => !ok)
+        ? {kind:"error",text:"Project deleted, but some unused image files could not be cleaned up."}
+        : {kind:"success",text:"Project and its unused local images deleted."});
+    } catch (error) {
+      setNotice({kind:"error",text:error instanceof Error ? error.message : "Could not delete this project."});
+    }
   }
   async function renameProject(project: NovaProject) {
     const next = window.prompt("Project name", project.name);
@@ -106,8 +110,12 @@ function App() {
       }
       await projectRepository.save(imported);
       projectPersisted = true;
-      await refresh();
-      setNotice({kind:"success",text:bundle.assets.length ? `Project imported with ${bundle.assets.length} image asset(s).` : "Project imported successfully."});
+      try {
+        await refresh();
+        setNotice({kind:"success",text:bundle.assets.length ? `Project imported with ${bundle.assets.length} image asset(s).` : "Project imported successfully."});
+      } catch {
+        setNotice({kind:"error",text:"Project was imported and saved, but the dashboard could not refresh. Reload the page to see it."});
+      }
     } catch (e) {
       if (!projectPersisted) await Promise.all(storedIds.map(id => assetRepository.remove(id).catch(() => undefined)));
       setNotice({kind:"error",text:e instanceof Error ? e.message : "Import failed."});
