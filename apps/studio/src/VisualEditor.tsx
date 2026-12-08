@@ -363,6 +363,7 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
     if (!page) return;
     const nextName = window.prompt("Page name", page.name);
     if (!nextName?.trim()) return;
+    if (nextName.trim().length > 120) { setNotice("Page names must be 120 characters or fewer."); return; }
     updateProject(current => ({ ...current, pages: current.pages.map(item => item.id === page.id ? { ...item, name: nextName.trim() } : item), updatedAt: new Date().toISOString() }));
   }
   function removePage() {
