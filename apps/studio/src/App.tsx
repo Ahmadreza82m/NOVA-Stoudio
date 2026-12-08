@@ -25,9 +25,16 @@ function App() {
   }
   useEffect(() => { refresh().then(() => setReady(true)).catch(e => { setNotice({kind:"error",text:e.message}); setReady(true); }); }, []);
   async function createProject() {
-    const project = createEmptyProject(name || "Untitled project");
-    await projectRepository.save(project); await refresh(); setName(""); setCreating(false);
-    setNotice({kind:"success",text:"Project created and saved on this device."});
+    try {
+      const project = createEmptyProject(name.trim() || "Untitled project");
+      await projectRepository.save(project);
+      await refresh();
+      setName("");
+      setCreating(false);
+      setNotice({kind:"success",text:"Project created and saved on this device."});
+    } catch (error) {
+      setNotice({kind:"error",text:error instanceof Error ? error.message : "Could not create this project."});
+    }
   }
   async function deleteProject(project: NovaProject) {
     if (!window.confirm(`Delete “${project.name}”? This cannot be undone.`)) return;
@@ -47,9 +54,15 @@ function App() {
   }
   async function renameProject(project: NovaProject) {
     const next = window.prompt("Project name", project.name);
-    if (!next?.trim()) return;
-    await projectRepository.save({...project,name:next.trim(),updatedAt:new Date().toISOString()});
-    await refresh(); setMenuId(null);
+    if (next === null || !next.trim()) return;
+    try {
+      await projectRepository.save({...project,name:next.trim(),updatedAt:new Date().toISOString()});
+      await refresh();
+      setMenuId(null);
+      setNotice({kind:"success",text:"Project renamed successfully."});
+    } catch (error) {
+      setNotice({kind:"error",text:error instanceof Error ? error.message : "Could not rename this project."});
+    }
   }
   function blobToBase64(blob: Blob): Promise<string> {
     return new Promise((resolve, reject) => {
