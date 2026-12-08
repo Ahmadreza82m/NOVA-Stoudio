@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowDown, ArrowUp, Check, ChevronDown, Columns2, Eye, Image, Layers3, LayoutGrid, MousePointer2, Plus, Save, Smartphone, Trash2, Type, RectangleHorizontal, Undo2, Redo2 } from "lucide-react";
+import { ArrowLeft, ArrowDown, ArrowUp, Check, ChevronDown, Columns2, Copy, Eye, Image, Layers3, LayoutGrid, MousePointer2, Plus, Save, Smartphone, Trash2, Type, RectangleHorizontal, Undo2, Redo2 } from "lucide-react";
 import type { CSSProperties } from "react";
 import type { NovaComponent, NovaProject } from "@nova/project-core";
 import { projectRepository } from "./lib/projectRepository";
@@ -49,6 +49,27 @@ function moveNested(items: NovaComponent[], id: string, delta: number): NovaComp
   const index = items.findIndex(item => item.id === id);
   if (index >= 0) { const target = index + delta; if (target < 0 || target >= items.length) return items; const next = [...items]; [next[index], next[target]] = [next[target], next[index]]; return next; }
   return items.map(item => item.children ? { ...item, children: moveNested(item.children, id, delta) } : item);
+}
+function insertAfter(items: NovaComponent[], targetId: string, node: NovaComponent): { items: NovaComponent[]; inserted: boolean } {
+  const index = items.findIndex(item => item.id === targetId);
+  if (index >= 0) {
+    const next = [...items];
+    next.splice(index + 1, 0, node);
+    return { items: next, inserted: true };
+  }
+  for (let i = 0; i < items.length; i++) {
+    if (!items[i].children?.length) continue;
+    const result = insertAfter(items[i].children ?? [], targetId, node);
+    if (result.inserted) {
+      const next = [...items];
+      next[i] = { ...next[i], children: result.items };
+      return { items: next, inserted: true };
+    }
+  }
+  return { items, inserted: false };
+}
+function cloneComponentTree(item: NovaComponent): NovaComponent {
+  return { ...item, id: uid(), props: { ...item.props }, ...(item.children ? { children: item.children.map(cloneComponentTree) } : {}) };
 }
 function containsNode(item: NovaComponent, id: string): boolean {
   return item.id === id || (item.children ?? []).some(child => containsNode(child, id));
@@ -234,6 +255,16 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
     if (!selectedId) return;
     updateComponents(moveNested(components, selectedId, direction));
   }
+  function duplicateSelected() {
+    if (!selected) return;
+    const duplicatedCount = countNested([selected]);
+    if (totalElements + duplicatedCount > 5000) { setNotice("This page has reached the 5000-element project limit."); return; }
+    const duplicate = cloneComponentTree(selected);
+    const result = insertAfter(components, selected.id, duplicate);
+    if (!result.inserted) return;
+    updateComponents(result.items);
+    setSelectedId(duplicate.id);
+  }
   async function save(): Promise<boolean> {
     setSaving(true); setNotice("");
     try { await projectRepository.save({ ...project, updatedAt: new Date().toISOString() }); setSaved(true); setNotice("All changes saved on this device."); return true; }
@@ -278,7 +309,7 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
           {selected.type === "text" && <><label className="property-label">Alignment</label><div className="alignment-options">{(["start","center","end"] as const).map(value => <button key={value} className={selected.props.align === value ? "chosen" : ""} onClick={() => updateProp("align", value)}>{value === "start" ? "Left" : value === "center" ? "Center" : "Right"}</button>)}</div></>}
           {isContainer(selected) && <><label className="property-label">Child spacing <b>{Number(selected.props.gap ?? 8)} px</b></label><input className="property-range" type="range" min="0" max="32" value={Number(selected.props.gap ?? 8)} onChange={e => updateProp("gap", Number(e.target.value))}/><label className="property-label">Child alignment</label><div className="alignment-options">{(["start","center","end"] as const).map(value => <button key={value} className={selected.props.childAlign === value ? "chosen" : ""} onClick={() => updateProp("childAlign", value)}>{value === "start" ? "Stretch" : value === "center" ? "Center" : "End"}</button>)}</div><label className="property-label">Content distribution</label><div className="alignment-options">{(["start","center","end","between"] as const).map(value => <button key={value} className={selected.props.justify === value ? "chosen" : ""} onClick={() => updateProp("justify", value)}>{value === "start" ? "Start" : value === "center" ? "Center" : value === "end" ? "End" : "Between"}</button>)}</div><div className="property-divider"/><label className="property-label">Add inside this container</label><div className="nested-add-grid">{(["text","button","image","spacer"] as ComponentKind[]).map(type => <button key={type} onClick={() => add(type, selected.id)}>{type}</button>)}</div><label className="property-label">Nested elements: {selected.children?.length ?? 0}</label></>}
           <div className="property-divider"/>
-          <div className="element-actions"><button onClick={() => move(-1)} disabled={!selectedPosition || selectedPosition.index === 0} aria-label="Move up"><ArrowUp size={15}/></button><button onClick={() => move(1)} disabled={!selectedPosition || selectedPosition.index === selectedPosition.count - 1} aria-label="Move down"><ArrowDown size={15}/></button><button className="delete-element" onClick={() => { updateComponents(deleteNested(components, selected.id)); setSelectedId(null); }}><Trash2 size={14}/> Remove</button></div>
+          <div className="element-actions"><button onClick={() => move(-1)} disabled={!selectedPosition || selectedPosition.index === 0} aria-label="Move up" title="Move up"><ArrowUp size={15}/></button><button onClick={() => move(1)} disabled={!selectedPosition || selectedPosition.index === selectedPosition.count - 1} aria-label="Move down" title="Move down"><ArrowDown size={15}/></button><button onClick={duplicateSelected} aria-label="Duplicate element" title="Duplicate"><Copy size={14}/> Duplicate</button><button className="delete-element" onClick={() => { updateComponents(deleteNested(components, selected.id)); setSelectedId(null); }}><Trash2 size={14}/> Remove</button></div>
         </div>}
       </aside>
     </div>
