@@ -220,6 +220,7 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
   const imageInputRef = useRef<HTMLInputElement>(null);
   const projectRef = useRef(initialProject);
   const revisionRef = useRef(0);
+  const autoSaveRevisionRef = useRef(-1);
   useEffect(() => {
     let active = true;
     const urls: Record<string, string> = {};
@@ -461,6 +462,17 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
     catch (error) { setNotice(error instanceof Error ? error.message : "Could not save this project."); return false; }
     finally { setSaving(false); }
   }
+  useEffect(() => {
+    if (saved || saving) return;
+    const revision = revisionRef.current;
+    if (autoSaveRevisionRef.current === revision) return;
+    const timer = window.setTimeout(() => {
+      if (revisionRef.current !== revision) return;
+      autoSaveRevisionRef.current = revision;
+      void save();
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [project, saved, saving]);
   async function goBack() {
     if (!saved && !(await save())) return;
     onBack();
