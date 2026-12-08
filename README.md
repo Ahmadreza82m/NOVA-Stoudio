@@ -17,7 +17,7 @@ NOVA Studio is a mobile-first authoring environment for creating native Android 
 - Add Text, Button, Card, Column, Row, Image and Spacer components.
 - Edit available content, colors, backgrounds, font size and weight, line height, letter spacing, italic/underline/strike styling, padding, radius, width, height and text alignment.
 - Configure container child spacing, child alignment and content distribution with a live preview.
-- Compose nested Card/Column/Row layouts and add child elements from the inspector.
+- Compose deeply nested Card/Column/Row layouts; add text, buttons, containers, images and spacers inside any supported container.
 - Recursively render, select, edit, reorder and remove nested elements. A collapsible hierarchy panel exposes nested layers and supports direct selection from the layer tree.
 - Duplicate selected components, including nested subtrees, with fresh IDs and insertion beside the original element.
 - Guard component duplication against the project-wide 5000-component limit.
