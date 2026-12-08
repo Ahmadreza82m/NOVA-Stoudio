@@ -90,6 +90,10 @@ function cloneComponentTree(item: NovaComponent): NovaComponent {
 function containsNode(item: NovaComponent, id: string): boolean {
   return item.id === id || (item.children ?? []).some(child => containsNode(child, id));
 }
+function subtreeDepth(item: NovaComponent): number {
+  const children = item.children ?? [];
+  return children.length ? 1 + Math.max(...children.map(subtreeDepth)) : 0;
+}
 function extractNode(items: NovaComponent[], id: string): { items: NovaComponent[]; node: NovaComponent | null } {
   const index = items.findIndex(item => item.id === id);
   if (index >= 0) {
@@ -381,6 +385,20 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
   }
   function handleDropBefore(sourceId: string, targetId: string) {
     if (sourceId === targetId) return;
+    const currentComponents = projectRef.current.pages.find(item => item.id === activePageId)?.components ?? [];
+    const source = findNested(currentComponents, sourceId);
+    const targetDepth = getNodeDepth(currentComponents, targetId);
+    if (!source || targetDepth === null) { setDraggedId(null); return; }
+    if (containsNode(source, targetId)) {
+      setNotice("An element cannot be moved inside its own nested content.");
+      setDraggedId(null);
+      return;
+    }
+    if (targetDepth + subtreeDepth(source) > 64) {
+      setNotice("This move would exceed the maximum nesting depth of 64 levels.");
+      setDraggedId(null);
+      return;
+    }
     updateComponents(current => moveBefore(current, sourceId, targetId));
     setSelectedId(sourceId);
     setDraggedId(null);
