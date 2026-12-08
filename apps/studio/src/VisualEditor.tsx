@@ -398,11 +398,8 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
     const usage = countAssetUsage(assetId);
     if (usage > 0) { setNotice(`This image is used by ${usage} element(s). Remove it from those elements before deleting it.`); return; }
     if (!window.confirm(`Delete “${name}” from this project's image library?`)) return;
-    try {
-      await assetRepository.remove(assetId);
-      updateProject(current => ({ ...current, resources: current.resources.filter(resource => resource.id !== assetId), updatedAt: new Date().toISOString() }));
-      setNotice("Image deleted from the project library.");
-    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not delete this image."); }
+    updateProject(current => ({ ...current, resources: current.resources.filter(resource => resource.id !== assetId), updatedAt: new Date().toISOString() }));
+    setNotice("Image removed from the project library. The unused file will be cleaned up after you leave the editor, so Undo remains available.");
   }
   async function uploadImage(file?: File) {
     if (!file || !selected || selected.type !== "image") return;
