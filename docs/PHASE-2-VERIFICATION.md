@@ -8,6 +8,7 @@ This checklist is the acceptance gate for closing Phase 2. Source implementation
 - [ ] Create a project; confirm it appears in the dashboard.
 - [ ] Reload the browser; confirm the project remains available.
 - [ ] Rename a project; confirm the new name survives reload.
+- [ ] Simulate a local-storage failure during project creation and rename; confirm the dashboard shows an error and remains usable.
 - [ ] Search for a project; confirm filtering and empty results behave correctly.
 - [ ] Delete a project; confirm it disappears and its unshared local assets are cleaned up.
 
