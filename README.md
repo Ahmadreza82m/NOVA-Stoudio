@@ -10,6 +10,7 @@ NOVA Studio is a mobile-first authoring environment for creating native Android 
 - List, search, rename and delete saved projects.
 - Import and export versioned `.nova.json` project files with validation.
 - Shared TypeScript project model with validation for metadata, Android package/version settings, page IDs/routes and resource records.
+- Import validation applies bounded limits to project pages, resources, component count and nesting depth, and rejects malformed version strings and invalid route characters.
 
 ### Visual Design Studio — first implementation slice
 - Open a saved project in a phone-oriented visual editor.
