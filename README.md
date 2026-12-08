@@ -1,34 +1,41 @@
 # NOVA Studio
 
-A mobile-first visual Android app development studio.
+NOVA Studio is a mobile-first authoring environment for creating native Android applications. The studio itself is a web application; the intended generated deliverable is native Kotlin + Jetpack Compose, not a WebView wrapper.
 
-## Product direction
-NOVA Studio is designed around a shared, versioned project model. The visual editor, logic editor, data tools and Kotlin generator will operate on the same project representation.
+## Current implementation
 
-## Current milestone
-**Foundation scaffold** — repository structure, PWA shell, design tokens and the first versioned project schema.
+### Implemented in the foundation
+- React + Vite studio shell with responsive dashboard layout.
+- Create projects with an initial Android page and baseline app configuration.
+- Persist project documents in browser IndexedDB on the current device.
+- List and search saved projects.
+- Rename and delete saved projects.
+- Export and import versioned `.nova.json` project files with validation.
+- Shared TypeScript project model with validation for metadata, Android package/version settings, page IDs/routes and resource records.
 
-This is an early foundation, not a finished app builder. APK generation, visual editing, logic execution and Kotlin code generation are not implemented yet.
-
-## Planned architecture
-- `apps/studio`: React + TypeScript PWA
-- `packages/project-core`: project schema and validation
-- `packages/design-studio`: visual editor (planned)
-- `packages/logic-studio`: node-based logic editor (planned)
-- `packages/code-generator`: Kotlin / Jetpack Compose generator (planned)
-- `android/runtime`: generated Android runtime (planned)
+### Not implemented yet
+- Visual screen editor and component palette.
+- Logic graph editor and runtime semantics.
+- Data/backend connectors.
+- Asset manager and design system editor.
+- Kotlin/Jetpack Compose generator and Android runtime template.
+- Preview, device testing and APK/AAB generation.
 
 ## Development
-Requires Node.js 20+ and pnpm 9+.
+
+Requirements: Node.js 20+ and pnpm 9+.
 
 ```bash
 pnpm install
 pnpm dev
 ```
 
-## Principles
-- Mobile-first, touch-friendly authoring.
-- One source of truth for project data.
-- Offline-capable editing where practical.
-- Generated native Android applications; no WebView wrapper as the final output.
-- Honest capability status: planned features are not presented as implemented.
+The studio is currently a browser-based local workspace. Projects remain in the browser's IndexedDB until exported; clearing browser site data can remove local projects. Export important work regularly.
+
+## Architecture
+
+- `apps/studio`: authoring UI.
+- `packages/project-core`: versioned project document model, validation and portable project-file serialization.
+- `docs/ARCHITECTURE.md`: product boundaries and engineering constraints.
+
+GitHub Actions and Android build workflows are intentionally deferred until the product implementation is complete.
