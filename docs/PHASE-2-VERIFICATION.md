@@ -33,6 +33,7 @@ This checklist is the acceptance gate for closing Phase 2. Source implementation
 - [ ] Confirm referenced images cannot be deleted and unused images can be deleted.
 - [ ] Rename an image and confirm its name survives reload.
 - [ ] Export a project containing images; import it into a clean browser profile.
+- [ ] Export with assets near and above the 80 MB encoded limit; confirm oversized exports are rejected during preflight before Base64 encoding begins.
 - [ ] Confirm imported image IDs are remapped and every image still renders.
 - [ ] Attempt an invalid or incomplete bundle; confirm import fails without leaving partial project or asset records.
 - [ ] Import a legacy project without an embedded assets array; confirm backward compatibility and missing-image placeholders where applicable.
