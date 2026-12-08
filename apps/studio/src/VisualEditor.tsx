@@ -38,6 +38,14 @@ function getNodeDepth(items: NovaComponent[], id: string, depth = 0): number | n
   }
   return null;
 }
+function findAncestorIds(items: NovaComponent[], id: string, ancestors: string[] = []): string[] | null {
+  for (const item of items) {
+    if (item.id === id) return ancestors;
+    const found = findAncestorIds(item.children ?? [], id, [...ancestors, item.id]);
+    if (found) return found;
+  }
+  return null;
+}
 function findNested(items: NovaComponent[], id: string | null): NovaComponent | null {
   if (!id) return null;
   for (const item of items) {
@@ -162,6 +170,9 @@ function PreviewComponent({ component, selectedId, onSelect, onMove, onDragStart
   const p = component.props;
   const style: CSSProperties = {
     color: typeof p.color === "string" ? p.color : undefined,
+    opacity: typeof p.opacity === "number" ? p.opacity : 1,
+    border: typeof p.borderColor === "string" && Number(p.borderWidth ?? 0) > 0 ? `${Number(p.borderWidth)}px solid ${p.borderColor}` : undefined,
+    boxShadow: p.shadow === "soft" ? "0 3px 12px rgba(30,42,70,.12)" : p.shadow === "medium" ? "0 7px 22px rgba(30,42,70,.18)" : p.shadow === "strong" ? "0 12px 30px rgba(30,42,70,.24)" : "none",
     background: typeof p.background === "string" ? p.background : undefined,
     fontSize: typeof p.fontSize === "number" ? p.fontSize : undefined,
     fontWeight: Number(p.weight ?? 500),
@@ -180,7 +191,7 @@ function PreviewComponent({ component, selectedId, onSelect, onMove, onDragStart
   };
   const label = typeof p.text === "string" ? p.text : component.type;
   return <div style={inRow ? { flex: typeof p.width === "number" ? "0 1 auto" : "1 1 0", width: typeof p.width === "number" ? `${p.width}%` : undefined } : undefined} className={"preview-node-wrap" + (component.id === selectedId ? " node-selected" : "") + (component.id === draggedId ? " is-dragging" : "")} draggable onDragStart={event => { event.stopPropagation(); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", component.id); onDragStart(component.id); }} onDragEnd={onDragEnd} onDragOver={event => { event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = "move"; }} onDrop={event => { event.preventDefault(); event.stopPropagation(); const sourceId = event.dataTransfer.getData("text/plain"); if (sourceId) onMove(sourceId, component.id); onDragEnd(); }}>
-    <button type="button" className={"preview-element " + component.type + (component.id === selectedId ? " is-selected" : "")} style={style} onClick={() => onSelect(component.id)}>
+    <button type="button" aria-label={typeof p.accessibilityLabel === "string" && p.accessibilityLabel.trim() ? p.accessibilityLabel : label} className={"preview-element " + component.type + (component.id === selectedId ? " is-selected" : "")} style={style} onClick={() => onSelect(component.id)}>
       {component.type === "image" ? <span className="image-placeholder"><Image size={24}/><small>{label}</small></span> : component.type === "spacer" ? <span className="spacer-hint">Spacer · {String(p.height ?? 24)} px</span> : label}
     </button>
     {component.children?.length ? <div className={"nested-preview " + component.type} style={{ gap: typeof p.gap === "number" ? p.gap : 8, alignItems: p.childAlign === "center" ? "center" : p.childAlign === "end" ? "flex-end" : "stretch", justifyContent: p.justify === "center" ? "center" : p.justify === "end" ? "flex-end" : p.justify === "between" ? "space-between" : "flex-start" }}>{component.children.map(child => <PreviewComponent key={child.id} component={child} selectedId={selectedId} onSelect={onSelect} onMove={onMove} onDragStart={onDragStart} onDragEnd={onDragEnd} draggedId={draggedId} inRow={component.type === "row"}/>)}</div> : null}
@@ -211,6 +222,11 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
     revisionRef.current += 1;
     setProject(updated);
     setSaved(false);
+  }
+  function selectComponent(id: string) {
+    const ancestors = findAncestorIds((projectRef.current.pages.find(item => item.id === activePageId)?.components ?? []), id);
+    if (ancestors) setCollapsedLayerIds(current => { const next = new Set(current); ancestors.forEach(parentId => next.delete(parentId)); return next; });
+    setSelectedId(id);
   }
   function toggleLayer(id: string) {
     setCollapsedLayerIds(current => {
@@ -323,7 +339,7 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
     if (projectElementCount + duplicatedCount > 5000) { setNotice("This project has reached the 5000-element limit."); return; }
     const duplicate = cloneComponentTree(selected);
     updateComponents(current => { const result = insertAfter(current, selected.id, duplicate); return result.inserted ? result.items : current; });
-    setSelectedId(duplicate.id);
+    selectComponent(duplicate.id);
   }
   async function save(): Promise<boolean> {
     setSaving(true); setNotice("");
@@ -357,12 +373,12 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
         <div className="library-note"><Layers3 size={16}/><span>Elements are stored in your project model and can be edited at any time.</span></div>
         <div className="layer-panel">
           <div className="layer-panel-heading"><div><span className="editor-kicker">HIERARCHY</span><b>Layers</b></div><span>{totalElements}</span></div>
-          {components.length ? <div className="layer-tree"><LayerTree items={components} selectedId={selectedId} collapsedIds={collapsedLayerIds} onSelect={setSelectedId} onToggle={toggleLayer}/></div> : <div className="layer-empty">Your screen has no layers yet.</div>}
+          {components.length ? <div className="layer-tree"><LayerTree items={components} selectedId={selectedId} collapsedIds={collapsedLayerIds} onSelect={selectComponent} onToggle={toggleLayer}/></div> : <div className="layer-empty">Your screen has no layers yet.</div>}
         </div>
       </section>
       <section className="editor-canvas-panel">
         <div className="canvas-toolbar"><div><span className="editor-kicker">CANVAS</span><b>Screen preview</b></div><div className="canvas-zoom"><Eye size={14}/><input aria-label="Preview zoom" type="range" min="65" max="125" step="5" value={zoom} onChange={e => setZoom(Number(e.target.value))}/><span>{zoom}%</span></div></div>
-        <div className="canvas-stage"><div className="phone-frame" style={{ transform: `scale(${zoom / 100})`, transformOrigin: "top center", marginBottom: `${(zoom - 100) * 2.8}px` }}><div className="phone-camera"/><div className="phone-screen"><div className="preview-status"><span>9:41</span><span>•••　▰</span></div><div className="preview-appbar"><span>{page?.name ?? project.name}</span><span>⋯</span></div><div className="preview-content">{components.length === 0 ? <div className="canvas-empty"><span><MousePointer2 size={21}/></span><b>Your screen starts here</b><small>Add a component from the left panel to begin designing.</small></div> : components.map(component => <PreviewComponent key={component.id} component={component} selectedId={selectedId} onSelect={setSelectedId} onMove={handleDropBefore} onDragStart={setDraggedId} onDragEnd={() => setDraggedId(null)} draggedId={draggedId}/>)}</div><div className="preview-nav"><i/><i/><i/></div></div></div></div>
+        <div className="canvas-stage"><div className="phone-frame" style={{ transform: `scale(${zoom / 100})`, transformOrigin: "top center", marginBottom: `${(zoom - 100) * 2.8}px` }}><div className="phone-camera"/><div className="phone-screen"><div className="preview-status"><span>9:41</span><span>•••　▰</span></div><div className="preview-appbar"><span>{page?.name ?? project.name}</span><span>⋯</span></div><div className="preview-content">{components.length === 0 ? <div className="canvas-empty"><span><MousePointer2 size={21}/></span><b>Your screen starts here</b><small>Add a component from the left panel to begin designing.</small></div> : components.map(component => <PreviewComponent key={component.id} component={component} selectedId={selectedId} onSelect={selectComponent} onMove={handleDropBefore} onDragStart={setDraggedId} onDragEnd={() => setDraggedId(null)} draggedId={draggedId}/>)}</div><div className="preview-nav"><i/><i/><i/></div></div></div></div>
         <div className="canvas-footer"><span><span className="canvas-dot"/> Preview updates as you edit</span><span>{totalElements} elements</span></div>
       </section>
       <aside className="editor-inspector">
@@ -381,6 +397,19 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
               <label className="property-label">Letter spacing <b>{Number(selected.props.letterSpacing ?? 0).toFixed(1)} px</b></label><input className="property-range" type="range" min="-1" max="4" step="0.5" value={Number(selected.props.letterSpacing ?? 0)} onChange={e => updateProp("letterSpacing", Number(e.target.value))}/>
               <label className="property-label">Text style</label><div className="alignment-options"><button className={selected.props.italic === true ? "chosen" : ""} onClick={() => updateProp("italic", selected.props.italic !== true)}>Italic</button><button className={selected.props.decoration === "underline" ? "chosen" : ""} onClick={() => updateProp("decoration", selected.props.decoration === "underline" ? "none" : "underline")}>Underline</button><button className={selected.props.decoration === "line-through" ? "chosen" : ""} onClick={() => updateProp("decoration", selected.props.decoration === "line-through" ? "none" : "line-through")}>Strike</button></div>
             </>}
+          </>}
+          {selected.type !== "spacer" && <>
+            <div className="property-divider"/>
+            <label className="property-label">Border width <b>{Number(selected.props.borderWidth ?? 0)} px</b></label>
+            <input className="property-range" type="range" min="0" max="8" value={Number(selected.props.borderWidth ?? 0)} onChange={e => updateProp("borderWidth", Number(e.target.value))}/>
+            <label className="property-label">Border color</label>
+            <div className="color-control"><input type="color" value={String(selected.props.borderColor ?? "#d8ddea")} onChange={e => updateProp("borderColor", e.target.value)}/><code>{String(selected.props.borderColor ?? "#d8ddea")}</code></div>
+            <label className="property-label">Opacity <b>{Math.round(Number(selected.props.opacity ?? 1) * 100)}%</b></label>
+            <input className="property-range" type="range" min="20" max="100" step="5" value={Math.round(Number(selected.props.opacity ?? 1) * 100)} onChange={e => updateProp("opacity", Number(e.target.value) / 100)}/>
+            <label className="property-label">Shadow</label>
+            <div className="alignment-options">{(["none","soft","medium","strong"] as const).map(value => <button key={value} className={(selected.props.shadow ?? "none") === value ? "chosen" : ""} onClick={() => updateProp("shadow", value)}>{value === "none" ? "Off" : value[0].toUpperCase()+value.slice(1)}</button>)}</div>
+            <label className="property-label">Accessibility label</label>
+            <input className="property-input" value={String(selected.props.accessibilityLabel ?? "")} onChange={e => updateProp("accessibilityLabel", e.target.value)} placeholder="Describe this element"/>
           </>}
           {selected.type !== "spacer" && <><label className="property-label">Padding <b>{Number(selected.props.padding ?? 0)} px</b></label><input className="property-range" type="range" min="0" max="32" value={Number(selected.props.padding ?? 0)} onChange={e => updateProp("padding", Number(e.target.value))}/><label className="property-label">Corner radius <b>{Number(selected.props.radius ?? 0)} px</b></label><input className="property-range" type="range" min="0" max="28" value={Number(selected.props.radius ?? 0)} onChange={e => updateProp("radius", Number(e.target.value))}/></>}
           {selected.type !== "spacer" && <><label className="property-label">Width <b>{Number(selected.props.width ?? 100)}%</b></label><input className="property-range" type="range" min="25" max="100" step="5" value={Number(selected.props.width ?? 100)} onChange={e => updateProp("width", Number(e.target.value))}/></>}
