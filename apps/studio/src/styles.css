@@ -146,3 +146,8 @@ button:focus-visible,[role="button"]:focus-visible,input:focus-visible,textarea:
 .primary-button:disabled,.subtle-button:disabled,.modal-close:disabled{opacity:.58;cursor:not-allowed;transform:none;box-shadow:none}
 .primary-button:disabled:hover{background:#303b59;transform:none}
 .modal-actions .loading-mark{width:14px;height:14px;border-width:2px;flex:0 0 14px}
+
+
+/* Future workspace destinations are visibly unavailable until implemented. */
+.rail-button:disabled{opacity:.34;cursor:not-allowed;background:transparent;color:#929aaa}
+.rail-button:disabled:hover{background:transparent;color:#929aaa}
