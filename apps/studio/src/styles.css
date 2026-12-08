@@ -26,3 +26,24 @@
 /* Undo and redo controls */
 .history-button{width:32px;height:32px;border:1px solid #e6e5e2;border-radius:9px;background:#fff;color:#687286;display:grid;place-items:center;cursor:pointer}.history-button:hover:not(:disabled){background:#f1f3fb;border-color:#d9def2;color:#596bb5}.history-button:disabled{opacity:.35;cursor:not-allowed}.editor-actions{gap:8px}
 @media(max-width:650px){.history-button{width:29px;height:29px}.editor-actions{gap:5px}}
+
+
+/* Layer hierarchy */
+.layer-panel{margin-top:20px;padding-top:15px;border-top:1px solid #eeedf0;min-width:0}
+.layer-panel-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+.layer-panel-heading>div{display:flex;flex-direction:column;gap:3px}
+.layer-panel-heading b{font:650 11px Manrope;color:#39445a}
+.layer-panel-heading>span{font:10px ui-monospace,monospace;color:#9299a8}
+.layer-tree{display:flex;flex-direction:column;gap:2px;max-height:340px;overflow:auto;padding:2px 0}
+.layer-row{height:34px;display:flex;align-items:center;gap:3px;border-radius:8px;padding-right:5px}
+.layer-row.selected{background:#eef1fc}
+.layer-toggle{width:22px;height:25px;flex:none;border:0;background:transparent;color:#8b93a6;display:grid;place-items:center;padding:0}
+.layer-toggle:disabled{cursor:default}
+.layer-leaf{width:4px;height:4px;border-radius:50%;background:#c4c9d5}
+.layer-select{height:31px;min-width:0;flex:1;display:flex;align-items:center;gap:7px;border:0;background:transparent;text-align:left;padding:0 4px;color:#657087;cursor:pointer}
+.layer-type-icon{width:21px;height:21px;flex:none;border-radius:6px;background:#f0f2f8;color:#7886bd;display:grid;place-items:center}
+.layer-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;font:550 10px 'DM Sans'}
+.layer-select small{font:9px 'DM Sans';color:#a0a6b2}
+.layer-empty{padding:13px 5px;color:#9ba2b0;font-size:10px;text-align:center}
+@media(max-width:1050px){.layer-panel{margin-top:14px}.layer-tree{max-height:220px}}
+@media(max-width:650px){.layer-panel{margin-top:14px}.layer-tree{max-height:190px}.layer-name{font-size:10px}}
