@@ -17,6 +17,19 @@ const library: { type: ComponentKind; label: string; icon: typeof Type; hint: st
 ];
 const uid = () => globalThis.crypto?.randomUUID?.() ?? `component-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 const isContainer = (item: NovaComponent) => ["card", "column", "row"].includes(item.type);
+function getSiblingPosition(items: NovaComponent[], id: string | null): { index: number; count: number } | null {
+  if (!id) return null;
+  const index = items.findIndex(item => item.id === id);
+  if (index >= 0) return { index, count: items.length };
+  for (const item of items) {
+    const nested = getSiblingPosition(item.children ?? [], id);
+    if (nested) return nested;
+  }
+  return null;
+}
+function countNested(items: NovaComponent[]): number {
+  return items.reduce((total, item) => total + 1 + countNested(item.children ?? []), 0);
+}
 function findNested(items: NovaComponent[], id: string | null): NovaComponent | null {
   if (!id) return null;
   for (const item of items) {
@@ -158,6 +171,8 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
   const page = project.pages.find(item => item.id === activePageId) ?? project.pages[0];
   const components = page?.components ?? [];
   const selected = useMemo(() => findNested(components, selectedId), [components, selectedId]);
+  const selectedPosition = useMemo(() => getSiblingPosition(components, selectedId), [components, selectedId]);
+  const totalElements = useMemo(() => countNested(components), [components]);
   function updateComponents(next: NovaComponent[]) {
     updateProject(current => ({ ...current, pages: current.pages.map(p => p.id === page?.id ? { ...p, components: next } : p), updatedAt: new Date().toISOString() }));
   }
@@ -235,14 +250,14 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
     <div className="page-strip"><div className="page-strip-label"><span className="editor-kicker">SCREENS</span><b>{project.pages.length} pages</b></div><div className="page-tabs">{project.pages.map((item, index) => <button key={item.id} className={item.id === page?.id ? "page-tab active" : "page-tab"} onClick={() => { setActivePageId(item.id); setSelectedId(null); }}><span>{String(index + 1).padStart(2, "0")}</span>{item.name}</button>)}<button className="add-page-button" onClick={addPage}><Plus size={14}/> Add page</button></div><div className="page-actions"><button onClick={renamePage} disabled={!page}>Rename</button><button onClick={removePage} disabled={project.pages.length <= 1}>Delete</button></div></div>
     <div className="editor-layout">
       <section className="editor-library">
-        <div className="panel-heading"><div><span className="editor-kicker">BUILD</span><h2>Components</h2></div><span className="component-count">{components.length} added</span></div>
+        <div className="panel-heading"><div><span className="editor-kicker">BUILD</span><h2>Components</h2></div><span className="component-count">{totalElements} added</span></div>
         <div className="component-library">{library.map(item => { const Icon = item.icon; return <button className="library-item" key={item.type} onClick={() => add(item.type)}><span className="library-icon"><Icon size={17}/></span><span><b>{item.label}</b><small>{item.hint}</small></span><Plus size={15} className="library-add"/></button>; })}</div>
         <div className="library-note"><Layers3 size={16}/><span>Elements are stored in your project model and can be edited at any time.</span></div>
       </section>
       <section className="editor-canvas-panel">
         <div className="canvas-toolbar"><div><span className="editor-kicker">CANVAS</span><b>Screen preview</b></div><div className="canvas-zoom"><Eye size={14}/><input aria-label="Preview zoom" type="range" min="65" max="125" step="5" value={zoom} onChange={e => setZoom(Number(e.target.value))}/><span>{zoom}%</span></div></div>
         <div className="canvas-stage"><div className="phone-frame" style={{ transform: `scale(${zoom / 100})`, transformOrigin: "top center", marginBottom: `${(zoom - 100) * 2.8}px` }}><div className="phone-camera"/><div className="phone-screen"><div className="preview-status"><span>9:41</span><span>•••　▰</span></div><div className="preview-appbar"><span>{page?.name ?? project.name}</span><span>⋯</span></div><div className="preview-content">{components.length === 0 ? <div className="canvas-empty"><span><MousePointer2 size={21}/></span><b>Your screen starts here</b><small>Add a component from the left panel to begin designing.</small></div> : components.map(component => <PreviewComponent key={component.id} component={component} selectedId={selectedId} onSelect={setSelectedId} onMove={handleDropBefore} onDragStart={setDraggedId} onDragEnd={() => setDraggedId(null)} draggedId={draggedId}/>)}</div><div className="preview-nav"><i/><i/><i/></div></div></div></div>
-        <div className="canvas-footer"><span><span className="canvas-dot"/> Preview updates as you edit</span><span>{components.length} elements</span></div>
+        <div className="canvas-footer"><span><span className="canvas-dot"/> Preview updates as you edit</span><span>{totalElements} elements</span></div>
       </section>
       <aside className="editor-inspector">
         <div className="panel-heading"><div><span className="editor-kicker">PROPERTIES</span><h2>{selected ? library.find(x => x.type === selected.type)?.label ?? selected.type : "Inspector"}</h2></div><span className="inspector-symbol"><LayoutGrid size={16}/></span></div>
@@ -258,7 +273,7 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
           {selected.type === "text" && <><label className="property-label">Alignment</label><div className="alignment-options">{(["start","center","end"] as const).map(value => <button key={value} className={selected.props.align === value ? "chosen" : ""} onClick={() => updateProp("align", value)}>{value === "start" ? "Left" : value === "center" ? "Center" : "Right"}</button>)}</div></>}
           {isContainer(selected) && <><div className="property-divider"/><label className="property-label">Add inside this container</label><div className="nested-add-grid">{(["text","button","image","spacer"] as ComponentKind[]).map(type => <button key={type} onClick={() => add(type, selected.id)}>{type}</button>)}</div><label className="property-label">Nested elements: {selected.children?.length ?? 0}</label></>}
           <div className="property-divider"/>
-          <div className="element-actions"><button onClick={() => move(-1)} disabled={components[0]?.id === selected.id} aria-label="Move up"><ArrowUp size={15}/></button><button onClick={() => move(1)} disabled={components[components.length - 1]?.id === selected.id} aria-label="Move down"><ArrowDown size={15}/></button><button className="delete-element" onClick={() => { updateComponents(deleteNested(components, selected.id)); setSelectedId(null); }}><Trash2 size={14}/> Remove</button></div>
+          <div className="element-actions"><button onClick={() => move(-1)} disabled={!selectedPosition || selectedPosition.index === 0} aria-label="Move up"><ArrowUp size={15}/></button><button onClick={() => move(1)} disabled={!selectedPosition || selectedPosition.index === selectedPosition.count - 1} aria-label="Move down"><ArrowDown size={15}/></button><button className="delete-element" onClick={() => { updateComponents(deleteNested(components, selected.id)); setSelectedId(null); }}><Trash2 size={14}/> Remove</button></div>
         </div>}
       </aside>
     </div>
