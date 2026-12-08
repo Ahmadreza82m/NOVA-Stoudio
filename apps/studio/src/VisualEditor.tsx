@@ -97,7 +97,7 @@ function makeComponent(type: ComponentKind): NovaComponent {
   };
   return { id: uid(), type, props: defaults[type], ...( ["card", "column", "row"].includes(type) ? { children: [] } : {}) };
 }
-function PreviewComponent({ component, selectedId, onSelect, onMove, onDragStart, onDragEnd }: { component: NovaComponent; selectedId: string | null; onSelect: (id: string) => void; onMove: (sourceId: string, targetId: string) => void; onDragStart: (id: string) => void; onDragEnd: () => void }) {
+function PreviewComponent({ component, selectedId, onSelect, onMove, onDragStart, onDragEnd, draggedId }: { component: NovaComponent; selectedId: string | null; onSelect: (id: string) => void; onMove: (sourceId: string, targetId: string) => void; onDragStart: (id: string) => void; onDragEnd: () => void; draggedId: string | null }) {
   const p = component.props;
   const style: CSSProperties = {
     color: typeof p.color === "string" ? p.color : undefined,
@@ -110,11 +110,11 @@ function PreviewComponent({ component, selectedId, onSelect, onMove, onDragStart
     minHeight: typeof p.height === "number" ? p.height : undefined
   };
   const label = typeof p.text === "string" ? p.text : component.type;
-  return <div className={"preview-node-wrap" + (component.id === selectedId ? " node-selected" : "")} draggable onDragStart={event => { event.stopPropagation(); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", component.id); onDragStart(component.id); }} onDragEnd={onDragEnd} onDragOver={event => { event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = "move"; }} onDrop={event => { event.preventDefault(); event.stopPropagation(); const sourceId = event.dataTransfer.getData("text/plain"); if (sourceId) onMove(sourceId, component.id); onDragEnd(); }}>
+  return <div className={"preview-node-wrap" + (component.id === selectedId ? " node-selected" : "") + (component.id === draggedId ? " is-dragging" : "")} draggable onDragStart={event => { event.stopPropagation(); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", component.id); onDragStart(component.id); }} onDragEnd={onDragEnd} onDragOver={event => { event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = "move"; }} onDrop={event => { event.preventDefault(); event.stopPropagation(); const sourceId = event.dataTransfer.getData("text/plain"); if (sourceId) onMove(sourceId, component.id); onDragEnd(); }}>
     <button type="button" className={"preview-element " + component.type + (component.id === selectedId ? " is-selected" : "")} style={style} onClick={() => onSelect(component.id)}>
       {component.type === "image" ? <span className="image-placeholder"><Image size={24}/><small>{label}</small></span> : component.type === "spacer" ? <span className="spacer-hint">Spacer · {String(p.height ?? 24)} px</span> : label}
     </button>
-    {component.children?.length ? <div className={"nested-preview " + component.type}>{component.children.map(child => <PreviewComponent key={child.id} component={child} selectedId={selectedId} onSelect={onSelect} onMove={onMove} onDragStart={onDragStart} onDragEnd={onDragEnd}/>)}</div> : null}
+    {component.children?.length ? <div className={"nested-preview " + component.type}>{component.children.map(child => <PreviewComponent key={child.id} component={child} selectedId={selectedId} onSelect={onSelect} onMove={onMove} onDragStart={onDragStart} onDragEnd={onDragEnd} draggedId={draggedId}/>)}</div> : null}
     {isContainer(component) && !component.children?.length ? <div className="nested-empty">Empty container · add elements from properties</div> : null}
   </div>;
 }
@@ -203,7 +203,7 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
       </section>
       <section className="editor-canvas-panel">
         <div className="canvas-toolbar"><div><span className="editor-kicker">CANVAS</span><b>Screen preview</b></div><div className="canvas-zoom"><Eye size={14}/><input aria-label="Preview zoom" type="range" min="65" max="125" step="5" value={zoom} onChange={e => setZoom(Number(e.target.value))}/><span>{zoom}%</span></div></div>
-        <div className="canvas-stage"><div className="phone-frame" style={{ transform: `scale(${zoom / 100})`, transformOrigin: "top center", marginBottom: `${(zoom - 100) * 2.8}px` }}><div className="phone-camera"/><div className="phone-screen"><div className="preview-status"><span>9:41</span><span>•••　▰</span></div><div className="preview-appbar"><span>{page?.name ?? project.name}</span><span>⋯</span></div><div className="preview-content">{components.length === 0 ? <div className="canvas-empty"><span><MousePointer2 size={21}/></span><b>Your screen starts here</b><small>Add a component from the left panel to begin designing.</small></div> : components.map(component => <PreviewComponent key={component.id} component={component} selectedId={selectedId} onSelect={setSelectedId} onMove={handleDropBefore} onDragStart={setDraggedId} onDragEnd={() => setDraggedId(null)}/>)}</div><div className="preview-nav"><i/><i/><i/></div></div></div></div>
+        <div className="canvas-stage"><div className="phone-frame" style={{ transform: `scale(${zoom / 100})`, transformOrigin: "top center", marginBottom: `${(zoom - 100) * 2.8}px` }}><div className="phone-camera"/><div className="phone-screen"><div className="preview-status"><span>9:41</span><span>•••　▰</span></div><div className="preview-appbar"><span>{page?.name ?? project.name}</span><span>⋯</span></div><div className="preview-content">{components.length === 0 ? <div className="canvas-empty"><span><MousePointer2 size={21}/></span><b>Your screen starts here</b><small>Add a component from the left panel to begin designing.</small></div> : components.map(component => <PreviewComponent key={component.id} component={component} selectedId={selectedId} onSelect={setSelectedId} onMove={handleDropBefore} onDragStart={setDraggedId} onDragEnd={() => setDraggedId(null)} draggedId={draggedId}/>)}</div><div className="preview-nav"><i/><i/><i/></div></div></div></div>
         <div className="canvas-footer"><span><span className="canvas-dot"/> Preview updates as you edit</span><span>{components.length} elements</span></div>
       </section>
       <aside className="editor-inspector">
