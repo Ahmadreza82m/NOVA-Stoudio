@@ -15,6 +15,7 @@ function App() {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [menuId, setMenuId] = useState<string | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
+  const createInFlightRef = useRef(false);
 
   async function refresh() {
     const items = await projectRepository.list();
@@ -25,6 +26,8 @@ function App() {
   }
   useEffect(() => { refresh().then(() => setReady(true)).catch(e => { setNotice({kind:"error",text:e.message}); setReady(true); }); }, []);
   async function createProject() {
+    if (createInFlightRef.current) return;
+    createInFlightRef.current = true;
     try {
       const project = createEmptyProject(name.trim() || "Untitled project");
       await projectRepository.save(project);
@@ -34,6 +37,8 @@ function App() {
       setNotice({kind:"success",text:"Project created and saved on this device."});
     } catch (error) {
       setNotice({kind:"error",text:error instanceof Error ? error.message : "Could not create this project."});
+    } finally {
+      createInFlightRef.current = false;
     }
   }
   async function deleteProject(project: NovaProject) {
