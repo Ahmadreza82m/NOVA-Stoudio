@@ -82,3 +82,9 @@
 .asset-library-actions button{flex:1;min-width:0;padding:4px 2px;border:1px solid #e8eaf0;border-radius:6px;background:#fafbfe;color:#788196;font-size:8px;cursor:pointer}
 .asset-library-actions button:disabled{opacity:.4;cursor:not-allowed}
 .asset-library-actions button:last-child:not(:disabled){color:#aa626b;border-color:#f0dfe0}
+
+/* Page-level screen settings */
+.page-settings-fields .page-inspector-intro{grid-column:1/-1;min-height:unset;padding:12px 10px;margin-bottom:3px;display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;gap:7px 10px;text-align:left;background:#f6f7fb;border:1px solid #edf0f6;border-radius:10px}
+.page-inspector-intro svg{color:#7c89c1}
+.page-inspector-intro b{font-size:10px;color:#48536d}
+.page-inspector-intro span{flex-basis:100%;font-size:9px;line-height:1.5}
