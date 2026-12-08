@@ -44,7 +44,7 @@ export function validateProject(value: unknown): string[] {
   }
   if (!Array.isArray(value.pages) || value.pages.length === 0 || value.pages.length > 200) errors.push("A project must contain between 1 and 200 pages.");
   else {
-    const pageIds = new Set<string>(); const routes = new Set<string>(); const componentIds = new Set<string>();
+    const pageIds = new Set<string>(); const routes = new Set<string>(); const componentIds = new Set<string>(); const referencedAssetIds = new Set<string>();
     let componentCount = 0;
     const validateComponents = (items: unknown[], pageLabel: string, parentLabel = "root", depth = 0) => {
       if (depth > 64) { errors.push(`${pageLabel} component nesting exceeds 64 levels.`); return; }
@@ -85,6 +85,10 @@ export function validateProject(value: unknown): string[] {
       else if (resourceIds.has(resource.id)) errors.push(`Duplicate resource ID: ${resource.id}`);
       else resourceIds.add(resource.id);
     });
+    for (const assetId of referencedAssetIds) {
+      const resource = value.resources.find(item => isRecord(item) && item.id === assetId);
+      if (!resource || resource.kind !== "image") errors.push(`Component references missing image asset: ${assetId}`);
+    }
   }
   if (typeof value.createdAt !== "string" || Number.isNaN(Date.parse(value.createdAt))) errors.push("Creation timestamp is invalid.");
   if (typeof value.updatedAt !== "string" || Number.isNaN(Date.parse(value.updatedAt))) errors.push("Update timestamp is invalid.");
