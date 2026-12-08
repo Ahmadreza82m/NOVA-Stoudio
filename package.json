@@ -1,0 +1,14 @@
+{
+  "name": "nova-studio",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@9.15.4",
+  "scripts": {
+    "dev": "pnpm --filter @nova/studio dev",
+    "build": "pnpm --filter @nova/studio build",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  }
+}
