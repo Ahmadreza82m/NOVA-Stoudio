@@ -6,6 +6,7 @@ This checklist is the acceptance gate for closing Phase 2. Source implementation
 
 - [ ] Open the studio on a clean browser profile; confirm the dashboard loads without console errors.
 - [ ] Create a project; confirm it appears in the dashboard.
+- [ ] Trigger project creation rapidly using Enter and the Create button; confirm only one project is created.
 - [ ] Reload the browser; confirm the project remains available.
 - [ ] Rename a project; confirm the new name survives reload.
 - [ ] Simulate a local-storage failure during project creation and rename; confirm the dashboard shows an error and remains usable.
