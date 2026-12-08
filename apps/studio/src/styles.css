@@ -56,3 +56,11 @@
 
 /* Responsive component width modes */
 .width-mode-options{grid-template-columns:repeat(3,minmax(0,1fr))}
+
+/* Local image assets */
+.preview-image-asset{display:block;width:100%;height:100%;max-height:320px;object-fit:cover;border-radius:inherit}
+.asset-file-input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.asset-action-button,.asset-clear-button{min-height:36px;border:1px solid #dfe3f1;border-radius:9px;background:#f4f6ff;color:#5668b2;font:600 10px 'DM Sans';cursor:pointer}
+.asset-action-button:disabled{opacity:.55;cursor:wait}
+.asset-clear-button{background:#fff;color:#a65f68;border-color:#efdedf}
+.asset-hint{font-size:9px;line-height:1.5;color:#9299a8}
