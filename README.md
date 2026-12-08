@@ -30,7 +30,9 @@ NOVA Studio is a mobile-first authoring environment for creating native Android 
 - Adjust preview zoom.
 - Mobile interaction polish: horizontally scrollable component/page strips, compact narrow-screen inspector layout, safe-area spacing, larger touch targets for page/history controls, visible keyboard focus rings and reduced-motion support. These responsive and accessibility styles are implemented but still require browser/device verification.
 - Undo and redo up to 100 project snapshots, with Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z shortcuts.
+- Automatically save editor changes to local IndexedDB after a short idle period, with a manual Save action retained.
 - Save edits to local IndexedDB and prompt a save attempt before leaving the editor.
+- Warn before browser refresh, tab close or navigation while editor changes are unsaved or a save is in progress; the in-app Back action attempts a save and stays in the editor if it fails.
 - Export/import portable `.nova.json` bundles with embedded image assets; bundle parsing enforces per-file and aggregate size limits and remaps imported asset IDs safely.
 
 ## Important limitations
