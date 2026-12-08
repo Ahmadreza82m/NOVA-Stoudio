@@ -29,7 +29,8 @@ This checklist is the acceptance gate for closing Phase 2. Source implementation
 
 ## C. Assets and portable projects
 
-- [ ] Add a supported image up to 15 MB; confirm it renders in the canvas.
+- [ ] Add a supported, non-empty image up to 15 MB; confirm it renders in the canvas.
+- [ ] Attempt to add an empty file and an image when the project already has 1000 resources; confirm both are rejected before storage changes.
 - [ ] Replace and detach an image; confirm the asset library and usage counts update.
 - [ ] Confirm referenced images cannot be deleted and unused images can be deleted.
 - [ ] Remove an unused image, use Undo to restore it before leaving the editor, then remove it again, save and leave; confirm only the explicitly removed blob is deleted.
