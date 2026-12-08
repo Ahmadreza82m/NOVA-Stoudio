@@ -124,39 +124,51 @@ export interface ParsedProjectBundle {
   assets: PortableProjectAsset[];
 }
 const IMAGE_MIME_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif", "image/avif"]);
+const isValidBase64 = (value: unknown): value is string =>
+  typeof value === "string" &&
+  value.length > 0 &&
+  value.length <= 20 * 1024 * 1024 &&
+  /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value);
+
 export function serializeProjectBundle(project: NovaProject, assets: PortableProjectAsset[] = []): string {
   const errors = validateProject(project);
-  if (errors.length) throw new Error(errors.join("\\n"));
+  if (errors.length) throw new Error(errors.join("\n"));
   if (assets.length > 1000) throw new Error("A project bundle cannot contain more than 1000 image assets.");
   const seen = new Set<string>();
   for (const asset of assets) {
     if (!validId(asset.id) || seen.has(asset.id)) throw new Error("The project bundle contains an invalid or duplicate asset ID.");
     seen.add(asset.id);
     if (!IMAGE_MIME_TYPES.has(asset.mimeType)) throw new Error("The project bundle contains an unsupported image format.");
-    if (typeof asset.dataBase64 !== "string" || asset.dataBase64.length > 20 * 1024 * 1024 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(asset.dataBase64)) throw new Error("An image asset in the project bundle is invalid or too large.");
+    if (!isValidBase64(asset.dataBase64)) throw new Error("An image asset in the project bundle is invalid or too large.");
     if (!project.resources.some(resource => resource.id === asset.id && resource.kind === "image")) throw new Error("The project bundle contains an image not referenced by its project.");
   }
   const missing = project.resources.filter(resource => resource.kind === "image" && !seen.has(resource.id));
-  if (missing.length) throw new Error(`Missing image files: ${missing.map(item => item.name).join(", ")}. Re-add these images before exporting.`);
+  if (missing.length) throw new Error("Missing image files: " + missing.map(item => item.name).join(", ") + ". Re-add these images before exporting.");
   return JSON.stringify({ format: "nova-studio-project", formatVersion: 1, project, assets }, null, 2);
 }
+
 export function parseProjectBundle(raw: string): ParsedProjectBundle {
   let parsed: unknown;
   try { parsed = JSON.parse(raw); } catch { throw new Error("The selected file is not valid JSON."); }
   if (!isRecord(parsed) || parsed.format !== "nova-studio-project" || parsed.formatVersion !== 1 || !("project" in parsed)) throw new Error("This file is not a supported NOVA Studio project.");
   const errors = validateProject(parsed.project);
-  if (errors.length) throw new Error(errors.join("\\n"));
+  if (errors.length) throw new Error(errors.join("\n"));
   const project = parsed.project as NovaProject;
-  const rawAssets = parsed.assets === undefined ? [] : parsed.assets;\n  const hasEmbeddedAssets = parsed.assets !== undefined;
+  const hasEmbeddedAssets = parsed.assets !== undefined;
+  const rawAssets = hasEmbeddedAssets ? parsed.assets : [];
   if (!Array.isArray(rawAssets) || rawAssets.length > 1000) throw new Error("Project image assets must be an array containing no more than 1000 items.");
   const seen = new Set<string>();
   const assets: PortableProjectAsset[] = [];
   for (const item of rawAssets) {
-    if (!isRecord(item) || !validId(item.id) || typeof item.mimeType !== "string" || !IMAGE_MIME_TYPES.has(item.mimeType) || typeof item.dataBase64 !== "string" || item.dataBase64.length > 20 * 1024 * 1024 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(item.dataBase64)) throw new Error("A bundled image asset is invalid or unsupported.");
-    if (seen.has(item.id)) throw new Error(`Duplicate bundled asset ID: ${item.id}`);
-    if (!project.resources.some(resource => resource.id === item.id && resource.kind === "image")) throw new Error(`Unreferenced bundled image: ${item.id}`);
+    if (!isRecord(item) || !validId(item.id) || typeof item.mimeType !== "string" || !IMAGE_MIME_TYPES.has(item.mimeType) || !isValidBase64(item.dataBase64)) throw new Error("A bundled image asset is invalid or unsupported.");
+    if (seen.has(item.id)) throw new Error("Duplicate bundled asset ID: " + item.id);
+    if (!project.resources.some(resource => resource.id === item.id && resource.kind === "image")) throw new Error("Unreferenced bundled image: " + item.id);
     seen.add(item.id);
     assets.push({ id: item.id, mimeType: item.mimeType, dataBase64: item.dataBase64 });
   }
-  if (hasEmbeddedAssets) {\n    const missing = project.resources.filter(resource => resource.kind === "image" && !seen.has(resource.id));\n    if (missing.length) throw new Error(`The project bundle is missing image files: ${missing.map(item => item.name).join(", ")}.`);\n  }\n  return { project, assets };
+  if (hasEmbeddedAssets) {
+    const missing = project.resources.filter(resource => resource.kind === "image" && !seen.has(resource.id));
+    if (missing.length) throw new Error("The project bundle is missing image files: " + missing.map(item => item.name).join(", ") + ".");
+  }
+  return { project, assets };
 }
