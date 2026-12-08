@@ -50,7 +50,34 @@ assert.throws(() => core.serializeProjectBundle(imageProject, [
   { id: "asset-1", mimeType: "image/png", dataBase64: "aGVsbG8=" }
 ]), /duplicate asset ID/i, "duplicate embedded asset IDs should be rejected");
 
+
+const invalidRoute = structuredClone(project);
+invalidRoute.pages[0].route = "/home?mode=preview";
+assert.ok(core.validateProject(invalidRoute).some(message => message.includes("valid path")), "routes containing query strings should be rejected");
+
+const invalidSettings = structuredClone(project);
+invalidSettings.pages[0].settings = { contentPadding: 49 };
+assert.ok(core.validateProject(invalidSettings).some(message => message.includes("settings are invalid")), "out-of-range page settings should be rejected");
+
+const duplicateResources = structuredClone(project);
+duplicateResources.resources = [
+  { id: "resource-1", kind: "file", name: "one.bin", path: "one.bin" },
+  { id: "resource-1", kind: "file", name: "two.bin", path: "two.bin" }
+];
+assert.ok(core.validateProject(duplicateResources).some(message => message.includes("Duplicate resource ID")), "duplicate resource IDs should be rejected");
+
+assert.throws(() => core.serializeProjectBundle(imageProject, [
+  { id: "asset-1", mimeType: "image/svg+xml", dataBase64: "aGVsbG8=" }
+]), /unsupported image format/i, "unsupported asset MIME types should be rejected");
+assert.throws(() => core.serializeProjectBundle(imageProject, [
+  { id: "asset-1", mimeType: "image/png", dataBase64: "not base64!" }
+]), /invalid or too large/i, "malformed base64 payloads should be rejected");
+assert.throws(() => core.parseProjectBundle(JSON.stringify({
+  format: "nova-studio-project", formatVersion: 1, project: imageProject,
+  assets: [{ id: "unknown-asset", mimeType: "image/png", dataBase64: "aGVsbG8=" }]
+})), /Unreferenced bundled image/i, "unreferenced embedded assets should be rejected");
+
 const legacyEnvelope = JSON.stringify({ format: "nova-studio-project", formatVersion: 1, project });
 assert.deepEqual(core.parseProjectBundle(legacyEnvelope).assets, [], "legacy bundles without an assets field should remain importable");
 
-console.log("NOVA Project Core checks passed (11 assertion groups).");
+console.log("NOVA Project Core checks passed (17 assertion groups).");
