@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowDown, ArrowUp, Check, ChevronDown, Columns2, Copy, Eye, Image, Layers3, LayoutGrid, MousePointer2, Plus, Save, Smartphone, Trash2, Type, RectangleHorizontal, Undo2, Redo2 } from "lucide-react";
+import { ArrowLeft, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Columns2, Copy, Eye, Image, Layers3, LayoutGrid, MousePointer2, Plus, Save, Smartphone, Trash2, Type, RectangleHorizontal, Undo2, Redo2 } from "lucide-react";
 import type { CSSProperties } from "react";
 import type { NovaComponent, NovaProject } from "@nova/project-core";
 import { projectRepository } from "./lib/projectRepository";
@@ -139,13 +139,36 @@ function makeComponent(type: ComponentKind): NovaComponent {
   };
   return { id: uid(), type, props: defaults[type], ...( ["card", "column", "row"].includes(type) ? { children: [] } : {}) };
 }
+function LayerTree({ items, selectedId, collapsedIds, onSelect, onToggle, depth = 0 }: { items: NovaComponent[]; selectedId: string | null; collapsedIds: Set<string>; onSelect: (id: string) => void; onToggle: (id: string) => void; depth?: number }) {
+  return <>{items.map(item => {
+    const hasChildren = Boolean(item.children?.length);
+    const collapsed = collapsedIds.has(item.id);
+    const title = typeof item.props.text === "string" && item.props.text.trim() ? item.props.text : item.type;
+    return <div className="layer-tree-node" key={item.id}>
+      <div className={item.id === selectedId ? "layer-row selected" : "layer-row"}>
+        <button type="button" className="layer-toggle" style={{ marginLeft: depth * 13 }} disabled={!hasChildren} onClick={() => onToggle(item.id)} aria-label={collapsed ? "Expand layer" : "Collapse layer"}>
+          {hasChildren ? (collapsed ? <ChevronRight size={13}/> : <ChevronDown size={13}/>) : <span className="layer-leaf"/>}
+        </button>
+        <button type="button" className="layer-select" onClick={() => onSelect(item.id)}>
+          <span className={"layer-type-icon layer-" + item.type}>{item.type === "text" ? <Type size={13}/> : item.type === "image" ? <Image size={13}/> : item.type === "button" ? <RectangleHorizontal size={13}/> : <LayoutGrid size={13}/>}</span>
+          <span className="layer-name">{title}</span><small>{item.type}</small>
+        </button>
+      </div>
+      {hasChildren && !collapsed ? <LayerTree items={item.children ?? []} selectedId={selectedId} collapsedIds={collapsedIds} onSelect={onSelect} onToggle={onToggle} depth={depth + 1}/> : null}
+    </div>;
+  })}</>;
+}
 function PreviewComponent({ component, selectedId, onSelect, onMove, onDragStart, onDragEnd, draggedId }: { component: NovaComponent; selectedId: string | null; onSelect: (id: string) => void; onMove: (sourceId: string, targetId: string) => void; onDragStart: (id: string) => void; onDragEnd: () => void; draggedId: string | null }) {
   const p = component.props;
   const style: CSSProperties = {
     color: typeof p.color === "string" ? p.color : undefined,
     background: typeof p.background === "string" ? p.background : undefined,
     fontSize: typeof p.fontSize === "number" ? p.fontSize : undefined,
-    fontWeight: p.weight === "700" ? 700 : 500,
+    fontWeight: Number(p.weight ?? 500),
+    lineHeight: typeof p.lineHeight === "number" ? p.lineHeight : 1.3,
+    letterSpacing: typeof p.letterSpacing === "number" ? `${p.letterSpacing}px` : undefined,
+    fontStyle: p.italic === true ? "italic" : "normal",
+    textDecoration: p.decoration === "underline" ? "underline" : p.decoration === "line-through" ? "line-through" : "none",
     padding: typeof p.padding === "number" ? p.padding : undefined,
     borderRadius: typeof p.radius === "number" ? p.radius : undefined,
     textAlign: p.align === "center" ? "center" : p.align === "end" ? "right" : "left",
@@ -175,17 +198,33 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
   const [notice, setNotice] = useState("");
   const [zoom, setZoom] = useState(100);
   const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [collapsedLayerIds, setCollapsedLayerIds] = useState<Set<string>>(new Set());
+  const projectRef = useRef(initialProject);
+  const revisionRef = useRef(0);
   function updateProject(next: NovaProject | ((current: NovaProject) => NovaProject)) {
-    pastRef.current = [...pastRef.current, project].slice(-100);
+    const current = projectRef.current;
+    const updated = typeof next === "function" ? next(current) : next;
+    pastRef.current = [...pastRef.current, current].slice(-100);
     futureRef.current = [];
-    setProject(typeof next === "function" ? next(project) : next);
+    projectRef.current = updated;
+    revisionRef.current += 1;
+    setProject(updated);
     setSaved(false);
+  }
+  function toggleLayer(id: string) {
+    setCollapsedLayerIds(current => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
   }
   function undo() {
     const previous = pastRef.current[pastRef.current.length - 1];
     if (!previous) return;
     pastRef.current = pastRef.current.slice(0, -1);
-    futureRef.current = [project, ...futureRef.current].slice(0, 100);
+    futureRef.current = [projectRef.current, ...futureRef.current].slice(0, 100);
+    projectRef.current = previous;
+    revisionRef.current += 1;
     setProject(previous);
     if (!previous.pages.some(item => item.id === activePageId)) setActivePageId(previous.pages[0]?.id ?? "");
     setSaved(false);
@@ -195,7 +234,9 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
     const next = futureRef.current[0];
     if (!next) return;
     futureRef.current = futureRef.current.slice(1);
-    pastRef.current = [...pastRef.current, project].slice(-100);
+    pastRef.current = [...pastRef.current, projectRef.current].slice(-100);
+    projectRef.current = next;
+    revisionRef.current += 1;
     setProject(next);
     if (!next.pages.some(item => item.id === activePageId)) setActivePageId(next.pages[0]?.id ?? "");
     setSaved(false);
@@ -283,7 +324,14 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
   }
   async function save(): Promise<boolean> {
     setSaving(true); setNotice("");
-    try { await projectRepository.save({ ...project, updatedAt: new Date().toISOString() }); setSaved(true); setNotice("All changes saved on this device."); return true; }
+    const snapshot = projectRef.current;
+    const revision = revisionRef.current;
+    try {
+      await projectRepository.save({ ...snapshot, updatedAt: new Date().toISOString() });
+      if (revision === revisionRef.current) setSaved(true);
+      setNotice(revision === revisionRef.current ? "All changes saved on this device." : "A newer edit is still unsaved. Save again to include it.");
+      return revision === revisionRef.current;
+    }
     catch (error) { setNotice(error instanceof Error ? error.message : "Could not save this project."); return false; }
     finally { setSaving(false); }
   }
@@ -304,6 +352,10 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
         <div className="panel-heading"><div><span className="editor-kicker">BUILD</span><h2>Components</h2></div><span className="component-count">{totalElements} added</span></div>
         <div className="component-library">{library.map(item => { const Icon = item.icon; return <button className="library-item" key={item.type} onClick={() => add(item.type)}><span className="library-icon"><Icon size={17}/></span><span><b>{item.label}</b><small>{item.hint}</small></span><Plus size={15} className="library-add"/></button>; })}</div>
         <div className="library-note"><Layers3 size={16}/><span>Elements are stored in your project model and can be edited at any time.</span></div>
+        <div className="layer-panel">
+          <div className="layer-panel-heading"><div><span className="editor-kicker">HIERARCHY</span><b>Layers</b></div><span>{totalElements}</span></div>
+          {components.length ? <div className="layer-tree"><LayerTree items={components} selectedId={selectedId} collapsedIds={collapsedLayerIds} onSelect={setSelectedId} onToggle={toggleLayer}/></div> : <div className="layer-empty">Your screen has no layers yet.</div>}
+        </div>
       </section>
       <section className="editor-canvas-panel">
         <div className="canvas-toolbar"><div><span className="editor-kicker">CANVAS</span><b>Screen preview</b></div><div className="canvas-zoom"><Eye size={14}/><input aria-label="Preview zoom" type="range" min="65" max="125" step="5" value={zoom} onChange={e => setZoom(Number(e.target.value))}/><span>{zoom}%</span></div></div>
@@ -318,7 +370,15 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
           <div className="property-divider"/>
           {selected.type !== "spacer" && <><label className="property-label">Text color</label><div className="color-control"><input type="color" value={String(selected.props.color ?? "#20283b")} onChange={e => updateProp("color", e.target.value)}/><code>{String(selected.props.color ?? "#20283b")}</code></div></>}
           {["button","card","column","row","image"].includes(selected.type) && <><label className="property-label">Background</label><div className="color-control"><input type="color" value={String(selected.props.background ?? "#f4f5fa")} onChange={e => updateProp("background", e.target.value)}/><code>{String(selected.props.background ?? "#f4f5fa")}</code></div></>}
-          {["text","button"].includes(selected.type) && <><label className="property-label">Font size <b>{Number(selected.props.fontSize ?? 14)} px</b></label><input className="property-range" type="range" min="10" max="36" value={Number(selected.props.fontSize ?? 14)} onChange={e => updateProp("fontSize", Number(e.target.value))}/></>}
+          {["text","button"].includes(selected.type) && <>
+            <label className="property-label">Font size <b>{Number(selected.props.fontSize ?? 14)} px</b></label><input className="property-range" type="range" min="10" max="36" value={Number(selected.props.fontSize ?? 14)} onChange={e => updateProp("fontSize", Number(e.target.value))}/>
+            <label className="property-label">Font weight</label><div className="alignment-options">{(["400","500","600","700","800"] as const).map(value => <button key={value} className={String(selected.props.weight ?? "500") === value ? "chosen" : ""} onClick={() => updateProp("weight", value)}>{value}</button>)}</div>
+            {selected.type === "text" && <>
+              <label className="property-label">Line height <b>{Number(selected.props.lineHeight ?? 1.3).toFixed(1)}</b></label><input className="property-range" type="range" min="1" max="2" step="0.1" value={Number(selected.props.lineHeight ?? 1.3)} onChange={e => updateProp("lineHeight", Number(e.target.value))}/>
+              <label className="property-label">Letter spacing <b>{Number(selected.props.letterSpacing ?? 0).toFixed(1)} px</b></label><input className="property-range" type="range" min="-1" max="4" step="0.5" value={Number(selected.props.letterSpacing ?? 0)} onChange={e => updateProp("letterSpacing", Number(e.target.value))}/>
+              <label className="property-label">Text style</label><div className="alignment-options"><button className={selected.props.italic === true ? "chosen" : ""} onClick={() => updateProp("italic", selected.props.italic !== true)}>Italic</button><button className={selected.props.decoration === "underline" ? "chosen" : ""} onClick={() => updateProp("decoration", selected.props.decoration === "underline" ? "none" : "underline")}>Underline</button><button className={selected.props.decoration === "line-through" ? "chosen" : ""} onClick={() => updateProp("decoration", selected.props.decoration === "line-through" ? "none" : "line-through")}>Strike</button></div>
+            </>}
+          </>}
           {selected.type !== "spacer" && <><label className="property-label">Padding <b>{Number(selected.props.padding ?? 0)} px</b></label><input className="property-range" type="range" min="0" max="32" value={Number(selected.props.padding ?? 0)} onChange={e => updateProp("padding", Number(e.target.value))}/><label className="property-label">Corner radius <b>{Number(selected.props.radius ?? 0)} px</b></label><input className="property-range" type="range" min="0" max="28" value={Number(selected.props.radius ?? 0)} onChange={e => updateProp("radius", Number(e.target.value))}/></>}
           {selected.type !== "spacer" && <><label className="property-label">Width <b>{Number(selected.props.width ?? 100)}%</b></label><input className="property-range" type="range" min="25" max="100" step="5" value={Number(selected.props.width ?? 100)} onChange={e => updateProp("width", Number(e.target.value))}/></>}
           {(selected.type === "image" || selected.type === "spacer" || isContainer(selected)) && <><label className="property-label">Height <b>{Number(selected.props.height ?? 24)} px</b></label><input className="property-range" type="range" min="8" max="320" value={Number(selected.props.height ?? 24)} onChange={e => updateProp("height", Number(e.target.value))}/></>}
