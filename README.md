@@ -18,7 +18,7 @@ NOVA Studio is a mobile-first authoring environment for creating native Android 
 - Edit available content, colors, backgrounds, font size and weight, line height, letter spacing, italic/underline/strike styling, padding, radius, fill/percent/fit width modes, height, border width/color, opacity, shadow presets, accessibility labels and text alignment.
 - Selecting a nested component automatically expands its collapsed ancestors in the layer hierarchy, keeping the active selection visible.
 - Preview elements expose their configured accessibility label through the browser's accessible name.
-- Image components can import PNG/JPEG/WebP/GIF/AVIF files up to 15 MB into a dedicated IndexedDB asset store and render them in the canvas preview; replacing or detaching assets updates local project references. Detaching an image keeps the original in the project's asset library for reuse; saved images can be assigned to other image components and their fit mode can be set to cover, contain or fill.
+- Image components can import PNG/JPEG/WebP/GIF/AVIF files up to 15 MB into a dedicated IndexedDB asset store and render them in the canvas preview; replacing or detaching assets updates local project references. Detaching an image keeps the original in the project's asset library for reuse; saved images can be assigned to other image components and their fit mode can be set to cover, contain or fill. The asset library displays file size and usage counts, supports renaming, identifies missing local files, and blocks deletion while an image is referenced.
 - Configure container child spacing, child alignment and content distribution with a live preview; row children honor explicit width settings while default-width children share available space.
 - Compose deeply nested Card/Column/Row layouts; add text, buttons, containers, images and spacers inside any supported container.
 - Recursively render, select, edit, reorder and remove nested elements. A collapsible hierarchy panel exposes nested layers and supports direct selection from the layer tree.
@@ -30,6 +30,7 @@ NOVA Studio is a mobile-first authoring environment for creating native Android 
 - Adjust preview zoom.
 - Undo and redo up to 100 project snapshots, with Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z shortcuts.
 - Save edits to local IndexedDB and prompt a save attempt before leaving the editor.
+- Export/import portable `.nova.json` bundles with embedded image assets; bundle parsing enforces per-file and aggregate size limits and remaps imported asset IDs safely.
 
 ## Important limitations
 
