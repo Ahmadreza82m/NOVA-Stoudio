@@ -315,6 +315,15 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
     });
   }
   useEffect(() => {
+    function warnBeforeLeaving(event: BeforeUnloadEvent) {
+      if (saved && !saving) return;
+      event.preventDefault();
+      event.returnValue = "";
+    }
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, [saved, saving]);
+  useEffect(() => {
     function handleHistoryShortcut(event: KeyboardEvent) {
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z") return;
       const target = event.target as HTMLElement | null;
