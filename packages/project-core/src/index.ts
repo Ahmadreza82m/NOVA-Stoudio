@@ -1,78 +1,86 @@
 export const PROJECT_SCHEMA_VERSION = 1 as const;
-
 export type ProjectTarget = "android";
-
 export interface NovaProject {
   schemaVersion: typeof PROJECT_SCHEMA_VERSION;
   id: string;
   name: string;
   target: ProjectTarget;
-  app: {
-    packageName: string;
-    versionName: string;
-    versionCode: number;
-    minSdk: number;
-    targetSdk: number;
-  };
+  app: { packageName: string; versionName: string; versionCode: number; minSdk: number; targetSdk: number };
   pages: NovaPage[];
   resources: NovaResource[];
   createdAt: string;
   updatedAt: string;
 }
+export interface NovaPage { id: string; name: string; route: string; components: NovaComponent[] }
+export interface NovaComponent { id: string; type: string; props: Record<string, unknown>; children?: NovaComponent[] }
+export interface NovaResource { id: string; kind: "image" | "icon" | "font" | "file"; name: string; path: string }
+export interface ProjectEnvelope { format: "nova-studio-project"; formatVersion: 1; project: NovaProject }
 
-export interface NovaPage {
-  id: string;
-  name: string;
-  route: string;
-  components: NovaComponent[];
-}
-
-export interface NovaComponent {
-  id: string;
-  type: string;
-  props: Record<string, unknown>;
-  children?: NovaComponent[];
-}
-
-export interface NovaResource {
-  id: string;
-  kind: "image" | "icon" | "font" | "file";
-  name: string;
-  path: string;
-}
-
+const uuid = () => globalThis.crypto?.randomUUID?.() ?? `nova-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 export function createEmptyProject(name = "Untitled project"): NovaProject {
   const now = new Date().toISOString();
   return {
-    schemaVersion: PROJECT_SCHEMA_VERSION,
-    id: crypto.randomUUID(),
-    name,
-    target: "android",
-    app: {
-      packageName: "com.example.novaapp",
-      versionName: "1.0.0",
-      versionCode: 1,
-      minSdk: 26,
-      targetSdk: 35
-    },
-    pages: [{ id: crypto.randomUUID(), name: "Home", route: "/", components: [] }],
-    resources: [],
-    createdAt: now,
-    updatedAt: now
+    schemaVersion: PROJECT_SCHEMA_VERSION, id: uuid(), name: name.trim() || "Untitled project", target: "android",
+    app: { packageName: "com.example.novaapp", versionName: "1.0.0", versionCode: 1, minSdk: 26, targetSdk: 35 },
+    pages: [{ id: uuid(), name: "Home", route: "/", components: [] }], resources: [], createdAt: now, updatedAt: now
   };
 }
-
-export function validateProject(project: NovaProject): string[] {
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const validId = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
+export function validateProject(value: unknown): string[] {
   const errors: string[] = [];
-  if (project.schemaVersion !== PROJECT_SCHEMA_VERSION) errors.push("Unsupported project schema version.");
-  if (!/^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/.test(project.app.packageName)) {
-    errors.push("Application ID must be a valid dotted Android package name.");
+  if (!isRecord(value)) return ["Project data must be an object."];
+  if (value.schemaVersion !== PROJECT_SCHEMA_VERSION) errors.push("Unsupported project schema version.");
+  if (!validId(value.id)) errors.push("Project ID is missing.");
+  if (typeof value.name !== "string" || !value.name.trim()) errors.push("Project name is required.");
+  if (value.target !== "android") errors.push("Unsupported project target.");
+  const app = value.app;
+  if (!isRecord(app)) errors.push("Application settings are missing.");
+  else {
+    if (typeof app.packageName !== "string" || !/^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+$/.test(app.packageName)) errors.push("Application ID must be a valid dotted Android package name.");
+    if (typeof app.versionName !== "string" || !/^\\d+\\.\\d+\\.\\d+/.test(app.versionName)) errors.push("Version name must use a numeric version such as 1.0.0.");
+    if (!Number.isInteger(app.versionCode) || Number(app.versionCode) < 1) errors.push("Version code must be a positive integer.");
+    if (!Number.isInteger(app.minSdk) || !Number.isInteger(app.targetSdk) || Number(app.minSdk) < 21 || Number(app.targetSdk) < Number(app.minSdk)) errors.push("Android SDK range is invalid.");
   }
-  if (!project.pages.length) errors.push("A project must contain at least one page.");
-  const ids = new Set<string>();
-  for (const page of project.pages) {
-    if (ids.has(page.id)) errors.push("Duplicate page ID: " + page.id);
-    ids.add(page.id);
+  if (!Array.isArray(value.pages) || value.pages.length === 0) errors.push("A project must contain at least one page.");
+  else {
+    const pageIds = new Set<string>(); const routes = new Set<string>();
+    value.pages.forEach((page, index) => {
+      if (!isRecord(page)) { errors.push(`Page ${index + 1} is invalid.`); return; }
+      if (!validId(page.id)) errors.push(`Page ${index + 1} has no ID.`);
+      else if (pageIds.has(page.id)) errors.push(`Duplicate page ID: ${page.id}`);
+      else pageIds.add(page.id);
+      if (typeof page.name !== "string" || !page.name.trim()) errors.push(`Page ${index + 1} needs a name.`);
+      if (typeof page.route !== "string" || !page.route.startsWith("/")) errors.push(`Page ${index + 1} route must start with /.`);
+      else if (routes.has(page.route)) errors.push(`Duplicate page route: ${page.route}`);
+      else routes.add(page.route);
+      if (!Array.isArray(page.components)) errors.push(`Page ${index + 1} components must be an array.`);
+    });
   }
+  if (!Array.isArray(value.resources)) errors.push("Project resources must be an array.");
+  else {
+    const resourceIds = new Set<string>();
+    value.resources.forEach((resource, index) => {
+      if (!isRecord(resource) || !validId(resource.id) || typeof resource.name !== "string" || typeof resource.path !== "string" || !["image","icon","font","file"].includes(String(resource.kind))) errors.push(`Resource ${index + 1} is invalid.`);
+      else if (resourceIds.has(resource.id)) errors.push(`Duplicate resource ID: ${resource.id}`);
+      else resourceIds.add(resource.id);
+    });
+  }
+  if (typeof value.createdAt !== "string" || Number.isNaN(Date.parse(value.createdAt))) errors.push("Creation timestamp is invalid.");
+  if (typeof value.updatedAt !== "string" || Number.isNaN(Date.parse(value.updatedAt))) errors.push("Update timestamp is invalid.");
   return errors;
+}
+export function serializeProject(project: NovaProject): string {
+  const errors = validateProject(project);
+  if (errors.length) throw new Error(errors.join("\\n"));
+  const envelope: ProjectEnvelope = { format: "nova-studio-project", formatVersion: 1, project };
+  return JSON.stringify(envelope, null, 2);
+}
+export function parseProjectFile(raw: string): NovaProject {
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch { throw new Error("The selected file is not valid JSON."); }
+  if (!isRecord(parsed) || parsed.format !== "nova-studio-project" || parsed.formatVersion !== 1 || !("project" in parsed)) throw new Error("This file is not a supported NOVA Studio project.");
+  const errors = validateProject(parsed.project);
+  if (errors.length) throw new Error(errors.join("\\n"));
+  return parsed.project as NovaProject;
 }
