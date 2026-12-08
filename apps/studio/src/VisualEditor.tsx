@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { ArrowLeft, ArrowDown, ArrowUp, Check, ChevronDown, Columns2, Eye, Image, Layers3, LayoutGrid, MousePointer2, Plus, Save, Smartphone, Trash2, Type, RectangleHorizontal } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { ArrowLeft, ArrowDown, ArrowUp, Check, ChevronDown, Columns2, Eye, Image, Layers3, LayoutGrid, MousePointer2, Plus, Save, Smartphone, Trash2, Type, RectangleHorizontal, Undo2, Redo2 } from "lucide-react";
 import type { CSSProperties } from "react";
 import type { NovaComponent, NovaProject } from "@nova/project-core";
 import { projectRepository } from "./lib/projectRepository";
@@ -120,6 +120,8 @@ function PreviewComponent({ component, selectedId, onSelect, onMove, onDragStart
 }
 export default function VisualEditor({ project: initialProject, onBack }: Props) {
   const [project, setProject] = useState(initialProject);
+  const pastRef = useRef<NovaProject[]>([]);
+  const futureRef = useRef<NovaProject[]>([]);
   const [activePageId, setActivePageId] = useState(initialProject.pages[0]?.id ?? "");
   const [selectedId, setSelectedId] = useState<string | null>(initialProject.pages[0]?.components[0]?.id ?? null);
   const [saving, setSaving] = useState(false);
@@ -127,33 +129,55 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
   const [notice, setNotice] = useState("");
   const [zoom, setZoom] = useState(100);
   const [draggedId, setDraggedId] = useState<string | null>(null);
+  function updateProject(next: NovaProject | ((current: NovaProject) => NovaProject)) {
+    pastRef.current = [...pastRef.current, project].slice(-100);
+    futureRef.current = [];
+    setProject(typeof next === "function" ? next(project) : next);
+    setSaved(false);
+  }
+  function undo() {
+    const previous = pastRef.current[pastRef.current.length - 1];
+    if (!previous) return;
+    pastRef.current = pastRef.current.slice(0, -1);
+    futureRef.current = [project, ...futureRef.current].slice(0, 100);
+    setProject(previous);
+    setSaved(false);
+    setSelectedId(null);
+  }
+  function redo() {
+    const next = futureRef.current[0];
+    if (!next) return;
+    futureRef.current = futureRef.current.slice(1);
+    pastRef.current = [...pastRef.current, project].slice(-100);
+    setProject(next);
+    setSaved(false);
+    setSelectedId(null);
+  }
   const page = project.pages.find(item => item.id === activePageId) ?? project.pages[0];
   const components = page?.components ?? [];
   const selected = useMemo(() => findNested(components, selectedId), [components, selectedId]);
   function updateComponents(next: NovaComponent[]) {
-    setProject(current => ({ ...current, pages: current.pages.map(p => p.id === page?.id ? { ...p, components: next } : p), updatedAt: new Date().toISOString() }));
-    setSaved(false);
+    updateProject(current => ({ ...current, pages: current.pages.map(p => p.id === page?.id ? { ...p, components: next } : p), updatedAt: new Date().toISOString() }));
   }
   function addPage() {
     const index = project.pages.length + 1;
     let routeIndex = index;
     while (project.pages.some(item => item.route === `/page-${routeIndex}`)) routeIndex += 1;
     const nextPage = { id: uid(), name: `Page ${index}`, route: `/page-${routeIndex}`, components: [] as NovaComponent[] };
-    setProject(current => ({ ...current, pages: [...current.pages, nextPage], updatedAt: new Date().toISOString() }));
+    updateProject(current => ({ ...current, pages: [...current.pages, nextPage], updatedAt: new Date().toISOString() }));
     setActivePageId(nextPage.id); setSelectedId(null); setSaved(false);
   }
   function renamePage() {
     if (!page) return;
     const nextName = window.prompt("Page name", page.name);
     if (!nextName?.trim()) return;
-    setProject(current => ({ ...current, pages: current.pages.map(item => item.id === page.id ? { ...item, name: nextName.trim() } : item), updatedAt: new Date().toISOString() }));
-    setSaved(false);
+    updateProject(current => ({ ...current, pages: current.pages.map(item => item.id === page.id ? { ...item, name: nextName.trim() } : item), updatedAt: new Date().toISOString() }));
   }
   function removePage() {
     if (!page || project.pages.length <= 1) return;
     if (!window.confirm(`Delete page “${page.name}”?`)) return;
     const remaining = project.pages.filter(item => item.id !== page.id);
-    setProject(current => ({ ...current, pages: remaining, updatedAt: new Date().toISOString() }));
+    updateProject(current => ({ ...current, pages: remaining, updatedAt: new Date().toISOString() }));
     setActivePageId(remaining[0].id); setSelectedId(null); setSaved(false);
   }
   function add(type: ComponentKind, parentId?: string) {
@@ -191,7 +215,7 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
     <header className="editor-topbar">
       <button className="editor-back" onClick={() => void goBack()} aria-label="Back to projects"><ArrowLeft size={18}/></button>
       <div className="editor-project-title"><span className="editor-brand">NOVA <b>STUDIO</b></span><i/> <strong>{project.name}</strong></div>
-      <div className="editor-actions"><span className={saved ? "save-state" : "save-state unsaved"}>{saved ? <Check size={13}/> : <span className="unsaved-dot"/>}{saved ? "Saved" : "Unsaved"}</span><button className="editor-save" onClick={() => void save()} disabled={saving}><Save size={15}/>{saving ? "Saving…" : "Save"}</button></div>
+      <div className="editor-actions"><button className="history-button" onClick={undo} disabled={pastRef.current.length === 0} aria-label="Undo" title="Undo"><Undo2 size={15}/></button><button className="history-button" onClick={redo} disabled={futureRef.current.length === 0} aria-label="Redo" title="Redo"><Redo2 size={15}/></button><span className={saved ? "save-state" : "save-state unsaved"}>{saved ? <Check size={13}/> : <span className="unsaved-dot"/>}{saved ? "Saved" : "Unsaved"}</span><button className="editor-save" onClick={() => void save()} disabled={saving}><Save size={15}/>{saving ? "Saving…" : "Save"}</button></div>
     </header>
     <div className="editor-heading"><div><span className="editor-kicker">VISUAL DESIGN STUDIO / {String(project.pages.findIndex(item => item.id === page?.id) + 1).padStart(2, "0")}</span><h1>{page?.name ?? "New page"}</h1><p>Build your screen by adding elements, then select any element to edit its properties.</p></div><div className="device-chip"><Smartphone size={15}/> Android phone <span>·</span> Live preview</div></div>
     <div className="page-strip"><div className="page-strip-label"><span className="editor-kicker">SCREENS</span><b>{project.pages.length} pages</b></div><div className="page-tabs">{project.pages.map((item, index) => <button key={item.id} className={item.id === page?.id ? "page-tab active" : "page-tab"} onClick={() => { setActivePageId(item.id); setSelectedId(null); }}><span>{String(index + 1).padStart(2, "0")}</span>{item.name}</button>)}<button className="add-page-button" onClick={addPage}><Plus size={14}/> Add page</button></div><div className="page-actions"><button onClick={renamePage} disabled={!page}>Rename</button><button onClick={removePage} disabled={project.pages.length <= 1}>Delete</button></div></div>
