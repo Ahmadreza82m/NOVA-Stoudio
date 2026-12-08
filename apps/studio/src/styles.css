@@ -129,3 +129,12 @@ button:focus-visible,[role="button"]:focus-visible,input:focus-visible,textarea:
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+
+/* Touch-friendly layer ordering */
+.layer-row{gap:4px}
+.layer-reorder{display:flex;align-items:center;gap:2px;opacity:.72;flex:none}
+.layer-reorder button{width:27px;height:27px;border:1px solid transparent;border-radius:7px;background:transparent;color:#8790a2;display:grid;place-items:center;padding:0;cursor:pointer;touch-action:manipulation}
+.layer-reorder button:hover,.layer-reorder button:focus-visible{background:#eef1fc;border-color:#dfe4f8;color:#5266ad;outline:none}
+.layer-row.selected .layer-reorder button{color:#6374b8}
+@media(max-width:650px){.layer-reorder{opacity:1}.layer-reorder button{width:30px;height:30px;background:#f7f8fb}.layer-row{min-height:38px;height:auto}.layer-select{min-height:36px}}
