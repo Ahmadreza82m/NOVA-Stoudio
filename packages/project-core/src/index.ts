@@ -70,7 +70,7 @@ export function validateProject(value: unknown): string[] {
       else if (pageIds.has(page.id)) errors.push(`Duplicate page ID: ${page.id}`);
       else pageIds.add(page.id);
       if (typeof page.name !== "string" || !page.name.trim() || page.name.length > 120) errors.push(`Page ${index + 1} needs a name of 120 characters or fewer.`);
-      if (typeof page.route !== "string" || !page.route.startsWith("/") || page.route.length > 256 || /[?#\\s]/.test(page.route)) errors.push(`Page ${index + 1} route must be a valid path beginning with / and contain no query, fragment or whitespace.`);
+      if (typeof page.route !== "string" || !page.route.startsWith("/") || page.route.length > 256 || /[?#\s]/.test(page.route)) errors.push(`Page ${index + 1} route must be a valid path beginning with / and contain no query, fragment or whitespace.`);
       else if (routes.has(page.route)) errors.push(`Duplicate page route: ${page.route}`);
       else routes.add(page.route);
       if (!Array.isArray(page.components)) errors.push(`Page ${index + 1} components must be an array.`);
