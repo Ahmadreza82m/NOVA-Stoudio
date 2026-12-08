@@ -11,7 +11,7 @@ Implemented:
 - React/Vite studio shell and responsive project dashboard.
 - Create, list, search, rename and delete project documents.
 - IndexedDB persistence scoped to the current browser/device.
-- Versioned portable project envelope (`nova-studio-project`, format version 1), with optional embedded image assets, completeness validation for new bundles and stable resource remapping on import.
+- Versioned portable project envelope (`nova-studio-project`, format version 1), with optional embedded image assets, completeness validation for new bundles and stable resource remapping on import. The original format version remains compatible with earlier projects that do not contain an assets array.
 - Import/export with structural validation.
 - Core validation for project metadata, Android package/version settings, page identity/routes and resource records.
 
