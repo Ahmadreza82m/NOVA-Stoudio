@@ -21,9 +21,6 @@ function App() {
   async function refresh() {
     const items = await projectRepository.list();
     setProjects(items);
-    const referencedAssets = new Set(items.flatMap(project => project.resources.filter(resource => resource.kind === "image").map(resource => resource.id)));
-    const storedAssets = await assetRepository.list().catch(() => []);
-    await Promise.all(storedAssets.filter(asset => !referencedAssets.has(asset.id)).map(asset => assetRepository.remove(asset.id).catch(() => undefined)));
   }
   useEffect(() => { refresh().then(() => setReady(true)).catch(e => { setNotice({kind:"error",text:e.message}); setReady(true); }); }, []);
   async function createProject() {
@@ -117,7 +114,7 @@ function App() {
       const blob = new Blob([serializeProjectBundle(project, assets)],{type:"application/json"});
       const url = URL.createObjectURL(blob); const a = document.createElement("a");
       a.href=url; a.download=`${project.name.toLowerCase().replace(/[^a-z0-9]+/g,"-") || "nova-project"}.nova.json`;
-      document.body.appendChild(a); a.click(); a.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      document.body.appendChild(a); a.click(); a.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 30000);
       setMenuId(null); setNotice({kind:"success",text:"Project exported with its image assets."});
     } catch (e) { setNotice({kind:"error",text:e instanceof Error ? e.message : "Project export failed."}); }
   }
