@@ -490,7 +490,7 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
              <span className="asset-hint">Stored on this device · Maximum 15 MB per image</span>
              <label className="property-label">Image fitting</label>
              <div className="alignment-options">{(["cover","contain","fill"] as const).map(value => <button key={value} className={(selected.props.imageFit ?? "cover") === value ? "chosen" : ""} onClick={() => updateProp("imageFit", value)}>{value[0].toUpperCase()+value.slice(1)}</button>)}</div>
-             {project.resources.some(resource => resource.kind === "image" && assetUrls[resource.id]) && <>
+             {project.resources.some(resource => resource.kind === "image") && <>
                <label className="property-label">Saved images</label>
                <div className="asset-library-grid">{project.resources.filter(resource => resource.kind === "image").map(resource => {
                  const usage = countAssetUsage(resource.id);
