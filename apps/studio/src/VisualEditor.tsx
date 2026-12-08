@@ -408,13 +408,27 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
     if (!file || !selected || selected.type !== "image") return;
     if (!["image/png","image/jpeg","image/webp","image/gif","image/avif"].includes(file.type)) { setNotice("Choose a PNG, JPEG, WebP, GIF or AVIF image."); return; }
     if (file.size > 15 * 1024 * 1024) { setNotice("Images must be 15 MB or smaller."); return; }
+    const targetId = selected.id;
+    const targetPageId = activePageId;
     setAssetBusy(true); setNotice("");
     const id = uid();
     try {
       await assetRepository.save(id, file);
+      const targetPage = projectRef.current.pages.find(item => item.id === targetPageId);
+      const targetComponent = targetPage ? findNested(targetPage.components, targetId) : null;
+      if (!targetComponent || targetComponent.type !== "image") {
+        await assetRepository.remove(id);
+        throw new Error("The image element changed before the file finished loading. Select it again and retry.");
+      }
       const resource = { id, kind: "image" as const, name: file.name.slice(0, 160), path: `indexeddb://assets/${id}` };
-      updateProject(current => ({ ...current, resources: [...current.resources, resource], updatedAt: new Date().toISOString() }));
-      updateComponents(current => updateNested(current, selected.id, item => ({ ...item, props: { ...item.props, assetId: id, text: file.name.replace(/\.[^.]+$/, "") } })));
+      updateProject(current => ({
+        ...current,
+        resources: [...current.resources, resource],
+        pages: current.pages.map(item => item.id === targetPageId
+          ? { ...item, components: updateNested(item.components, targetId, component => ({ ...component, props: { ...component.props, assetId: id, text: file.name.replace(/\.[^.]+$/, "") } })) }
+          : item),
+        updatedAt: new Date().toISOString()
+      }));
       setNotice("Image added to this device's local asset library.");
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not store this image."); }
     finally { setAssetBusy(false); if (imageInputRef.current) imageInputRef.current.value = ""; }
