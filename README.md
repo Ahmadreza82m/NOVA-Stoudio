@@ -69,5 +69,6 @@ Projects remain in the browser's IndexedDB until exported. Clearing browser site
 - `apps/studio`: authoring UI.
 - `packages/project-core`: versioned project document model, validation and portable project-file serialization.
 - `docs/ARCHITECTURE.md`: product boundaries and engineering constraints.
+- `docs/PHASE-2-VERIFICATION.md`: complete acceptance checklist for closing the Visual Design Studio phase.
 
 GitHub Actions and Android build workflows are intentionally deferred until product implementation is complete.
