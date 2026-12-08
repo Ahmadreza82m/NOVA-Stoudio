@@ -37,8 +37,8 @@ export function validateProject(value: unknown): string[] {
   const app = value.app;
   if (!isRecord(app)) errors.push("Application settings are missing.");
   else {
-    if (typeof app.packageName !== "string" || !/^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+$/.test(app.packageName)) errors.push("Application ID must be a valid dotted Android package name.");
-    if (typeof app.versionName !== "string" || !/^\\d+\\.\\d+\\.\\d+/.test(app.versionName)) errors.push("Version name must use a numeric version such as 1.0.0.");
+    if (typeof app.packageName !== "string" || !/^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/.test(app.packageName)) errors.push("Application ID must be a valid dotted Android package name.");
+    if (typeof app.versionName !== "string" || !/^\d+\.\d+\.\d+/.test(app.versionName)) errors.push("Version name must use a numeric version such as 1.0.0.");
     if (!Number.isInteger(app.versionCode) || Number(app.versionCode) < 1) errors.push("Version code must be a positive integer.");
     if (!Number.isInteger(app.minSdk) || !Number.isInteger(app.targetSdk) || Number(app.minSdk) < 21 || Number(app.targetSdk) < Number(app.minSdk)) errors.push("Android SDK range is invalid.");
   }
@@ -72,7 +72,7 @@ export function validateProject(value: unknown): string[] {
 }
 export function serializeProject(project: NovaProject): string {
   const errors = validateProject(project);
-  if (errors.length) throw new Error(errors.join("\\n"));
+  if (errors.length) throw new Error(errors.join("\n"));
   const envelope: ProjectEnvelope = { format: "nova-studio-project", formatVersion: 1, project };
   return JSON.stringify(envelope, null, 2);
 }
@@ -81,6 +81,6 @@ export function parseProjectFile(raw: string): NovaProject {
   try { parsed = JSON.parse(raw); } catch { throw new Error("The selected file is not valid JSON."); }
   if (!isRecord(parsed) || parsed.format !== "nova-studio-project" || parsed.formatVersion !== 1 || !("project" in parsed)) throw new Error("This file is not a supported NOVA Studio project.");
   const errors = validateProject(parsed.project);
-  if (errors.length) throw new Error(errors.join("\\n"));
+  if (errors.length) throw new Error(errors.join("\n"));
   return parsed.project as NovaProject;
 }
