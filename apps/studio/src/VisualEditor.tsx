@@ -158,7 +158,7 @@ function LayerTree({ items, selectedId, collapsedIds, onSelect, onToggle, depth 
     </div>;
   })}</>;
 }
-function PreviewComponent({ component, selectedId, onSelect, onMove, onDragStart, onDragEnd, draggedId }: { component: NovaComponent; selectedId: string | null; onSelect: (id: string) => void; onMove: (sourceId: string, targetId: string) => void; onDragStart: (id: string) => void; onDragEnd: () => void; draggedId: string | null }) {
+function PreviewComponent({ component, selectedId, onSelect, onMove, onDragStart, onDragEnd, draggedId, inRow = false }: { component: NovaComponent; selectedId: string | null; onSelect: (id: string) => void; onMove: (sourceId: string, targetId: string) => void; onDragStart: (id: string) => void; onDragEnd: () => void; draggedId: string | null; inRow?: boolean }) {
   const p = component.props;
   const style: CSSProperties = {
     color: typeof p.color === "string" ? p.color : undefined,
@@ -179,11 +179,11 @@ function PreviewComponent({ component, selectedId, onSelect, onMove, onDragStart
     justifyContent: p.justify === "center" ? "center" : p.justify === "end" ? "flex-end" : p.justify === "between" ? "space-between" : "flex-start"
   };
   const label = typeof p.text === "string" ? p.text : component.type;
-  return <div className={"preview-node-wrap" + (component.id === selectedId ? " node-selected" : "") + (component.id === draggedId ? " is-dragging" : "")} draggable onDragStart={event => { event.stopPropagation(); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", component.id); onDragStart(component.id); }} onDragEnd={onDragEnd} onDragOver={event => { event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = "move"; }} onDrop={event => { event.preventDefault(); event.stopPropagation(); const sourceId = event.dataTransfer.getData("text/plain"); if (sourceId) onMove(sourceId, component.id); onDragEnd(); }}>
+  return <div style={inRow ? { flex: typeof p.width === "number" ? "0 1 auto" : "1 1 0", width: typeof p.width === "number" ? `${p.width}%` : undefined } : undefined} className={"preview-node-wrap" + (component.id === selectedId ? " node-selected" : "") + (component.id === draggedId ? " is-dragging" : "")} draggable onDragStart={event => { event.stopPropagation(); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", component.id); onDragStart(component.id); }} onDragEnd={onDragEnd} onDragOver={event => { event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = "move"; }} onDrop={event => { event.preventDefault(); event.stopPropagation(); const sourceId = event.dataTransfer.getData("text/plain"); if (sourceId) onMove(sourceId, component.id); onDragEnd(); }}>
     <button type="button" className={"preview-element " + component.type + (component.id === selectedId ? " is-selected" : "")} style={style} onClick={() => onSelect(component.id)}>
       {component.type === "image" ? <span className="image-placeholder"><Image size={24}/><small>{label}</small></span> : component.type === "spacer" ? <span className="spacer-hint">Spacer · {String(p.height ?? 24)} px</span> : label}
     </button>
-    {component.children?.length ? <div className={"nested-preview " + component.type} style={{ gap: typeof p.gap === "number" ? p.gap : 8, alignItems: p.childAlign === "center" ? "center" : p.childAlign === "end" ? "flex-end" : "stretch", justifyContent: p.justify === "center" ? "center" : p.justify === "end" ? "flex-end" : p.justify === "between" ? "space-between" : "flex-start" }}>{component.children.map(child => <PreviewComponent key={child.id} component={child} selectedId={selectedId} onSelect={onSelect} onMove={onMove} onDragStart={onDragStart} onDragEnd={onDragEnd} draggedId={draggedId}/>)}</div> : null}
+    {component.children?.length ? <div className={"nested-preview " + component.type} style={{ gap: typeof p.gap === "number" ? p.gap : 8, alignItems: p.childAlign === "center" ? "center" : p.childAlign === "end" ? "flex-end" : "stretch", justifyContent: p.justify === "center" ? "center" : p.justify === "end" ? "flex-end" : p.justify === "between" ? "space-between" : "flex-start" }}>{component.children.map(child => <PreviewComponent key={child.id} component={child} selectedId={selectedId} onSelect={onSelect} onMove={onMove} onDragStart={onDragStart} onDragEnd={onDragEnd} draggedId={draggedId} inRow={component.type === "row"}/>)}</div> : null}
     {isContainer(component) && !component.children?.length ? <div className="nested-empty">Empty container · add elements from properties</div> : null}
   </div>;
 }
@@ -204,6 +204,7 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
   function updateProject(next: NovaProject | ((current: NovaProject) => NovaProject)) {
     const current = projectRef.current;
     const updated = typeof next === "function" ? next(current) : next;
+    if (updated === current) return;
     pastRef.current = [...pastRef.current, current].slice(-100);
     futureRef.current = [];
     projectRef.current = updated;
@@ -247,8 +248,14 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
   const selected = useMemo(() => findNested(components, selectedId), [components, selectedId]);
   const selectedPosition = useMemo(() => getSiblingPosition(components, selectedId), [components, selectedId]);
   const totalElements = useMemo(() => countNested(components), [components]);
-  function updateComponents(next: NovaComponent[]) {
-    updateProject(current => ({ ...current, pages: current.pages.map(p => p.id === page?.id ? { ...p, components: next } : p), updatedAt: new Date().toISOString() }));
+  function updateComponents(change: NovaComponent[] | ((current: NovaComponent[]) => NovaComponent[])) {
+    updateProject(current => {
+      const currentPage = current.pages.find(item => item.id === activePageId);
+      if (!currentPage) return current;
+      const next = typeof change === "function" ? change(currentPage.components) : change;
+      if (next === currentPage.components) return current;
+      return { ...current, pages: current.pages.map(item => item.id === activePageId ? { ...item, components: next } : item), updatedAt: new Date().toISOString() };
+    });
   }
   useEffect(() => {
     function handleHistoryShortcut(event: KeyboardEvent) {
@@ -285,41 +292,37 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
     setActivePageId(remaining[0].id); setSelectedId(null); setSaved(false);
   }
   function add(type: ComponentKind, parentId?: string) {
-    const projectElementCount = project.pages.reduce((total, item) => total + countNested(item.components), 0);
+    const projectElementCount = projectRef.current.pages.reduce((total, item) => total + countNested(item.components), 0);
     if (projectElementCount >= 5000) { setNotice("This project has reached the 5000-element limit."); return; }
     if (parentId) {
-      const parentDepth = getNodeDepth(components, parentId);
+      const parentDepth = getNodeDepth((projectRef.current.pages.find(item => item.id === activePageId)?.components ?? []), parentId);
       if (parentDepth === null || parentDepth >= 64) { setNotice("The maximum component nesting depth is 64 levels."); return; }
     }
     const item = makeComponent(type);
-    if (parentId) updateComponents(updateNested(components, parentId, parent => ({ ...parent, children: [...(parent.children ?? []), item] })));
-    else updateComponents([...components, item]);
+    updateComponents(current => parentId ? updateNested(current, parentId, parent => ({ ...parent, children: [...(parent.children ?? []), item] })) : [...current, item]);
     setSelectedId(item.id);
   }
   function handleDropBefore(sourceId: string, targetId: string) {
     if (sourceId === targetId) return;
-    const next = moveBefore(components, sourceId, targetId);
-    if (next !== components) updateComponents(next);
+    updateComponents(current => moveBefore(current, sourceId, targetId));
     setSelectedId(sourceId);
     setDraggedId(null);
   }
   function updateProp(key: string, value: unknown) {
     if (!selectedId) return;
-    updateComponents(updateNested(components, selectedId, item => ({ ...item, props: { ...item.props, [key]: value } })));
+    updateComponents(current => updateNested(current, selectedId, item => ({ ...item, props: { ...item.props, [key]: value } })));
   }
   function move(direction: -1 | 1) {
     if (!selectedId) return;
-    updateComponents(moveNested(components, selectedId, direction));
+    updateComponents(current => moveNested(current, selectedId, direction));
   }
   function duplicateSelected() {
     if (!selected) return;
     const duplicatedCount = countNested([selected]);
-    const projectElementCount = project.pages.reduce((total, item) => total + countNested(item.components), 0);
+    const projectElementCount = projectRef.current.pages.reduce((total, item) => total + countNested(item.components), 0);
     if (projectElementCount + duplicatedCount > 5000) { setNotice("This project has reached the 5000-element limit."); return; }
     const duplicate = cloneComponentTree(selected);
-    const result = insertAfter(components, selected.id, duplicate);
-    if (!result.inserted) return;
-    updateComponents(result.items);
+    updateComponents(current => { const result = insertAfter(current, selected.id, duplicate); return result.inserted ? result.items : current; });
     setSelectedId(duplicate.id);
   }
   async function save(): Promise<boolean> {
@@ -385,7 +388,7 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
           {selected.type === "text" && <><label className="property-label">Alignment</label><div className="alignment-options">{(["start","center","end"] as const).map(value => <button key={value} className={selected.props.align === value ? "chosen" : ""} onClick={() => updateProp("align", value)}>{value === "start" ? "Left" : value === "center" ? "Center" : "Right"}</button>)}</div></>}
           {isContainer(selected) && <><label className="property-label">Child spacing <b>{Number(selected.props.gap ?? 8)} px</b></label><input className="property-range" type="range" min="0" max="32" value={Number(selected.props.gap ?? 8)} onChange={e => updateProp("gap", Number(e.target.value))}/><label className="property-label">Child alignment</label><div className="alignment-options">{(["start","center","end"] as const).map(value => <button key={value} className={selected.props.childAlign === value ? "chosen" : ""} onClick={() => updateProp("childAlign", value)}>{value === "start" ? "Stretch" : value === "center" ? "Center" : "End"}</button>)}</div><label className="property-label">Content distribution</label><div className="alignment-options">{(["start","center","end","between"] as const).map(value => <button key={value} className={selected.props.justify === value ? "chosen" : ""} onClick={() => updateProp("justify", value)}>{value === "start" ? "Start" : value === "center" ? "Center" : value === "end" ? "End" : "Between"}</button>)}</div><div className="property-divider"/><label className="property-label">Add inside this container</label><div className="nested-add-grid">{(["text","button","card","column","row","image","spacer"] as ComponentKind[]).map(type => <button key={type} onClick={() => add(type, selected.id)}>{type}</button>)}</div><label className="property-label">Nested elements: {selected.children?.length ?? 0}</label></>}
           <div className="property-divider"/>
-          <div className="element-actions"><button onClick={() => move(-1)} disabled={!selectedPosition || selectedPosition.index === 0} aria-label="Move up" title="Move up"><ArrowUp size={15}/></button><button onClick={() => move(1)} disabled={!selectedPosition || selectedPosition.index === selectedPosition.count - 1} aria-label="Move down" title="Move down"><ArrowDown size={15}/></button><button onClick={duplicateSelected} aria-label="Duplicate element" title="Duplicate"><Copy size={14}/> Duplicate</button><button className="delete-element" onClick={() => { updateComponents(deleteNested(components, selected.id)); setSelectedId(null); }}><Trash2 size={14}/> Remove</button></div>
+          <div className="element-actions"><button onClick={() => move(-1)} disabled={!selectedPosition || selectedPosition.index === 0} aria-label="Move up" title="Move up"><ArrowUp size={15}/></button><button onClick={() => move(1)} disabled={!selectedPosition || selectedPosition.index === selectedPosition.count - 1} aria-label="Move down" title="Move down"><ArrowDown size={15}/></button><button onClick={duplicateSelected} aria-label="Duplicate element" title="Duplicate"><Copy size={14}/> Duplicate</button><button className="delete-element" onClick={() => { updateComponents(current => deleteNested(current, selected.id)); setSelectedId(null); }}><Trash2 size={14}/> Remove</button></div>
         </div>}
       </aside>
     </div>
