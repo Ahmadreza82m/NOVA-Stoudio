@@ -414,6 +414,12 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
   }
   function duplicateSelected() {
     if (!selected) return;
+    const currentComponents = projectRef.current.pages.find(item => item.id === activePageId)?.components ?? [];
+    const selectedDepth = getNodeDepth(currentComponents, selected.id);
+    if (selectedDepth === null || selectedDepth + subtreeDepth(selected) > 64) {
+      setNotice("This duplicate would exceed the maximum nesting depth of 64 levels.");
+      return;
+    }
     const duplicatedCount = countNested([selected]);
     const projectElementCount = projectRef.current.pages.reduce((total, item) => total + countNested(item.components), 0);
     if (projectElementCount + duplicatedCount > 5000) { setNotice("This project has reached the 5000-element limit."); return; }
