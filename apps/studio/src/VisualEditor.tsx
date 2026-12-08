@@ -215,6 +215,7 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [collapsedLayerIds, setCollapsedLayerIds] = useState<Set<string>>(new Set());
   const [assetUrls, setAssetUrls] = useState<Record<string, string>>({});
+  const [assetSizes, setAssetSizes] = useState<Record<string, number>>({});
   const [assetBusy, setAssetBusy] = useState(false);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const projectRef = useRef(initialProject);
@@ -222,13 +223,14 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
   useEffect(() => {
     let active = true;
     const urls: Record<string, string> = {};
+    const sizes: Record<string, number> = {};
     const load = async () => {
       for (const resource of project.resources.filter(item => item.kind === "image")) {
         const blob = await assetRepository.get(resource.id).catch(() => null);
         if (!active) break;
-        if (blob) urls[resource.id] = URL.createObjectURL(blob);
+        if (blob) { urls[resource.id] = URL.createObjectURL(blob); sizes[resource.id] = blob.size; }
       }
-      if (active) setAssetUrls(urls); else Object.values(urls).forEach(URL.revokeObjectURL);
+      if (active) { setAssetUrls(urls); setAssetSizes(sizes); } else Object.values(urls).forEach(URL.revokeObjectURL);
     };
     void load();
     return () => { active = false; Object.values(urls).forEach(URL.revokeObjectURL); };
@@ -362,6 +364,28 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
     updateComponents(current => { const result = insertAfter(current, selected.id, duplicate); return result.inserted ? result.items : current; });
     selectComponent(duplicate.id);
   }
+  function countAssetUsage(assetId: string): number {
+    const count = (items: NovaComponent[]): number => items.reduce((total, item) =>
+      total + (item.props.assetId === assetId ? 1 : 0) + count(item.children ?? []), 0);
+    return projectRef.current.pages.reduce((total, page) => total + count(page.components), 0);
+  }
+  function renameAsset(assetId: string, currentName: string) {
+    const next = window.prompt("Image name", currentName);
+    if (!next?.trim()) return;
+    const name = next.trim().slice(0, 160);
+    updateProject(current => ({ ...current, resources: current.resources.map(resource => resource.id === assetId ? { ...resource, name } : resource), updatedAt: new Date().toISOString() }));
+    setNotice("Image name updated.");
+  }
+  async function deleteAsset(assetId: string, name: string) {
+    const usage = countAssetUsage(assetId);
+    if (usage > 0) { setNotice(`This image is used by ${usage} element(s). Remove it from those elements before deleting it.`); return; }
+    if (!window.confirm(`Delete “${name}” from this project's image library?`)) return;
+    try {
+      await assetRepository.remove(assetId);
+      updateProject(current => ({ ...current, resources: current.resources.filter(resource => resource.id !== assetId), updatedAt: new Date().toISOString() }));
+      setNotice("Image deleted from the project library.");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not delete this image."); }
+  }
   async function uploadImage(file?: File) {
     if (!file || !selected || selected.type !== "image") return;
     if (!["image/png","image/jpeg","image/webp","image/gif","image/avif"].includes(file.type)) { setNotice("Choose a PNG, JPEG, WebP, GIF or AVIF image."); return; }
@@ -456,7 +480,17 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
              <div className="alignment-options">{(["cover","contain","fill"] as const).map(value => <button key={value} className={(selected.props.imageFit ?? "cover") === value ? "chosen" : ""} onClick={() => updateProp("imageFit", value)}>{value[0].toUpperCase()+value.slice(1)}</button>)}</div>
              {project.resources.some(resource => resource.kind === "image" && assetUrls[resource.id]) && <>
                <label className="property-label">Saved images</label>
-               <div className="asset-library-grid">{project.resources.filter(resource => resource.kind === "image" && assetUrls[resource.id]).map(resource => <button type="button" key={resource.id} className={selected.props.assetId === resource.id ? "asset-library-item active" : "asset-library-item"} onClick={() => updateProp("assetId", resource.id)} title={resource.name}><img src={assetUrls[resource.id]} alt=""/><span>{resource.name}</span></button>)}</div>
+               <div className="asset-library-grid">{project.resources.filter(resource => resource.kind === "image").map(resource => {
+                 const usage = countAssetUsage(resource.id);
+                 return <div key={resource.id} className={selected.props.assetId === resource.id ? "asset-library-item active" : "asset-library-item"}>
+                   <button type="button" className="asset-library-select" onClick={() => assetUrls[resource.id] ? updateProp("assetId", resource.id) : setNotice("This image file is missing from local storage. Re-import the project or add the image again.")} title={resource.name}>
+                     {assetUrls[resource.id] ? <img src={assetUrls[resource.id]} alt=""/> : <span className="asset-missing">Missing file</span>}
+                     <span>{resource.name}</span>
+                     <small>{assetSizes[resource.id] ? (assetSizes[resource.id] / 1024 / 1024).toFixed(2) + " MB" : "Unavailable"} · {usage} used</small>
+                   </button>
+                   <div className="asset-library-actions"><button type="button" onClick={() => renameAsset(resource.id, resource.name)}>Rename</button><button type="button" onClick={() => void deleteAsset(resource.id, resource.name)} disabled={usage > 0} title={usage > 0 ? "Remove this image from elements first" : "Delete image"}>Delete</button></div>
+                 </div>;
+               })}</div>
              </>}
            </>}
             <label className="property-label">Border width <b>{Number(selected.props.borderWidth ?? 0)} px</b></label>
