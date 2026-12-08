@@ -1,10 +1,31 @@
-const CACHE_NAME = "nova-studio-shell-v1";
-const APP_SHELL = ["/", "/manifest.webmanifest", "/nova-icon.svg"];
+const CACHE_NAME = "nova-studio-shell-v2";
+const APP_SHELL = ["/manifest.webmanifest", "/nova-icon.svg"];
 
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
     await cache.addAll(APP_SHELL);
+
+    // Cache the actual built entry bundles during installation so the very
+    // first controlled offline visit can load the application, not just HTML.
+    const page = await fetch("/", { cache: "no-cache" });
+    if (!page.ok) throw new Error("Could not fetch the NOVA app shell.");
+    await cache.put("/", page.clone());
+
+    const html = await page.text();
+    const assetPaths = [...html.matchAll(/(?:src|href)=["']([^"']+)["']/g)]
+      .map(match => match[1])
+      .filter(path => path.startsWith("/") && !path.startsWith("//"));
+
+    await Promise.all(assetPaths.map(async path => {
+      try {
+        const response = await fetch(path, { cache: "no-cache" });
+        if (response.ok && response.type === "basic") await cache.put(path, response);
+      } catch {
+        // Optional shell assets can be fetched again when connectivity returns.
+      }
+    }));
+
     await self.skipWaiting();
   })());
 });
