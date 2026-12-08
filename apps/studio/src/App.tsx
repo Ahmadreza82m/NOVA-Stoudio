@@ -25,7 +25,9 @@ function App() {
   }
   async function deleteProject(project: NovaProject) {
     if (!window.confirm(`Delete “${project.name}”? This cannot be undone.`)) return;
-    const sharedAssetIds = new Set(projects.filter(item => item.id !== project.id).flatMap(item => item.resources.filter(resource => resource.kind === "image").map(resource => resource.id)));\n    await Promise.all(project.resources.filter(resource => resource.kind === "image" && !sharedAssetIds.has(resource.id)).map(resource => assetRepository.remove(resource.id).catch(() => undefined)));\n    await projectRepository.remove(project.id); await refresh(); setMenuId(null);
+    const sharedAssetIds = new Set(projects.filter(item => item.id !== project.id).flatMap(item => item.resources.filter(resource => resource.kind === "image").map(resource => resource.id)));
+    await Promise.all(project.resources.filter(resource => resource.kind === "image" && !sharedAssetIds.has(resource.id)).map(resource => assetRepository.remove(resource.id).catch(() => undefined)));
+    await projectRepository.remove(project.id); await refresh(); setMenuId(null);
     setNotice({kind:"success",text:"Project deleted from this device."});
   }
   async function renameProject(project: NovaProject) {
