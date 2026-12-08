@@ -9,6 +9,7 @@ This checklist is the acceptance gate for closing Phase 2. Source implementation
 - [ ] Trigger project creation rapidly using Enter and the Create button; confirm only one project is created.
 - [ ] Reload the browser; confirm the project remains available.
 - [ ] Rename a project; confirm the new name survives reload.
+- [ ] Attempt to create or rename a project with more than 120 characters; confirm it is rejected with a clear message.
 - [ ] Simulate a local-storage failure during project creation and rename; confirm the dashboard shows an error and remains usable.
 - [ ] Search for a project; confirm filtering and empty results behave correctly.
 - [ ] Delete a project; confirm it disappears and its unshared local assets are cleaned up.
@@ -18,6 +19,7 @@ This checklist is the acceptance gate for closing Phase 2. Source implementation
 
 - [ ] Open a project and confirm its first page is selected.
 - [ ] Add, rename, switch between and delete pages; confirm at least one page always remains.
+- [ ] Attempt to rename a page with more than 120 characters; confirm it is rejected with a clear message.
 - [ ] Add every supported element: Text, Button, Card, Column, Row, Image and Spacer.
 - [ ] Edit text, typography, colors, spacing, sizing, borders, opacity, shadows and accessibility labels.
 - [ ] Nest elements inside containers and confirm the layer tree mirrors the hierarchy.
