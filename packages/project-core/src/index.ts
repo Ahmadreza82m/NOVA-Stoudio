@@ -44,7 +44,22 @@ export function validateProject(value: unknown): string[] {
   }
   if (!Array.isArray(value.pages) || value.pages.length === 0) errors.push("A project must contain at least one page.");
   else {
-    const pageIds = new Set<string>(); const routes = new Set<string>();
+    const pageIds = new Set<string>(); const routes = new Set<string>(); const componentIds = new Set<string>();
+    const validateComponents = (items: unknown[], pageLabel: string, parentLabel = "root") => {
+      items.forEach((component, componentIndex) => {
+        const label = `${pageLabel}, ${parentLabel}, component ${componentIndex + 1}`;
+        if (!isRecord(component)) { errors.push(`${label} is invalid.`); return; }
+        if (!validId(component.id)) errors.push(`${label} has no ID.`);
+        else if (componentIds.has(component.id)) errors.push(`Duplicate component ID: ${component.id}`);
+        else componentIds.add(component.id);
+        if (typeof component.type !== "string" || !component.type.trim()) errors.push(`${label} needs a component type.`);
+        if (!isRecord(component.props)) errors.push(`${label} properties must be an object.`);
+        if (component.children !== undefined) {
+          if (!Array.isArray(component.children)) errors.push(`${label} children must be an array.`);
+          else validateComponents(component.children, pageLabel, `nested in ${component.id}`);
+        }
+      });
+    };
     value.pages.forEach((page, index) => {
       if (!isRecord(page)) { errors.push(`Page ${index + 1} is invalid.`); return; }
       if (!validId(page.id)) errors.push(`Page ${index + 1} has no ID.`);
@@ -55,6 +70,7 @@ export function validateProject(value: unknown): string[] {
       else if (routes.has(page.route)) errors.push(`Duplicate page route: ${page.route}`);
       else routes.add(page.route);
       if (!Array.isArray(page.components)) errors.push(`Page ${index + 1} components must be an array.`);
+      else validateComponents(page.components, `Page ${index + 1}`);
     });
   }
   if (!Array.isArray(value.resources)) errors.push("Project resources must be an array.");
