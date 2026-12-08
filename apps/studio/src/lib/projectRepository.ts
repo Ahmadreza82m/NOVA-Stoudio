@@ -23,10 +23,10 @@ async function withStore<T>(mode: IDBTransactionMode, action: (store: IDBObjectS
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, mode);
     const request = action(tx.objectStore(STORE));
-    let result: T;
+    let result: T | undefined;
     request.onsuccess = () => { result = request.result; };
     request.onerror = () => { reject(request.error ?? new Error("Project storage operation failed.")); };
-    tx.oncomplete = () => { db.close(); resolve(result!); };
+    tx.oncomplete = () => { db.close(); resolve(result as T); };
     tx.onerror = () => { db.close(); reject(tx.error ?? new Error("Project storage transaction failed.")); };
     tx.onabort = () => { db.close(); reject(tx.error ?? new Error("Project storage transaction was aborted.")); };
   });
