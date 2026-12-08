@@ -221,6 +221,7 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
   const projectRef = useRef(initialProject);
   const revisionRef = useRef(0);
   const autoSaveRevisionRef = useRef(-1);
+  const savePromiseRef = useRef<Promise<boolean> | null>(null);
   useEffect(() => {
     let active = true;
     const urls: Record<string, string> = {};
@@ -449,18 +450,30 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
     }));
     setNotice("Image removed from this element. The original remains in the project's local asset library.");
   }
-  async function save(): Promise<boolean> {
-    setSaving(true); setNotice("");
-    const snapshot = projectRef.current;
-    const revision = revisionRef.current;
-    try {
-      await projectRepository.save({ ...snapshot, updatedAt: new Date().toISOString() });
-      if (revision === revisionRef.current) setSaved(true);
-      setNotice(revision === revisionRef.current ? "All changes saved on this device." : "A newer edit is still unsaved. Save again to include it.");
-      return revision === revisionRef.current;
-    }
-    catch (error) { setNotice(error instanceof Error ? error.message : "Could not save this project."); return false; }
-    finally { setSaving(false); }
+  function save(): Promise<boolean> {
+    if (savePromiseRef.current) return savePromiseRef.current;
+    const task = (async () => {
+      setSaving(true); setNotice("");
+      try {
+        let persistedRevision = -1;
+        do {
+          const snapshot = projectRef.current;
+          persistedRevision = revisionRef.current;
+          await projectRepository.save({ ...snapshot, updatedAt: new Date().toISOString() });
+        } while (persistedRevision !== revisionRef.current);
+        setSaved(true);
+        setNotice("All changes saved on this device.");
+        return true;
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Could not save this project.");
+        return false;
+      } finally {
+        setSaving(false);
+        savePromiseRef.current = null;
+      }
+    })();
+    savePromiseRef.current = task;
+    return task;
   }
   useEffect(() => {
     if (saved || saving) return;
@@ -474,7 +487,7 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
     return () => window.clearTimeout(timer);
   }, [project, saved, saving]);
   async function goBack() {
-    if (!saved && !(await save())) return;
+    if ((!saved || saving) && !(await save())) return;
     onBack();
   }
   return <main className="editor-shell">
