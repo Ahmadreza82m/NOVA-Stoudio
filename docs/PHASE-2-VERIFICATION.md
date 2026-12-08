@@ -12,6 +12,7 @@ This checklist is the acceptance gate for closing Phase 2. Source implementation
 - [ ] Simulate a local-storage failure during project creation and rename; confirm the dashboard shows an error and remains usable.
 - [ ] Search for a project; confirm filtering and empty results behave correctly.
 - [ ] Delete a project; confirm it disappears and its unshared local assets are cleaned up.
+- [ ] Open the same workspace in two tabs; add an image in the editor without saving its project reference yet, refresh the dashboard in the other tab, and confirm the in-progress image is not deleted.
 
 ## B. Visual editor and page management
 
@@ -33,6 +34,7 @@ This checklist is the acceptance gate for closing Phase 2. Source implementation
 - [ ] Confirm referenced images cannot be deleted and unused images can be deleted.
 - [ ] Rename an image and confirm its name survives reload.
 - [ ] Export a project containing images; import it into a clean browser profile.
+- [ ] On Android Chrome, export a project with images and confirm the downloaded file opens correctly; verify the temporary download URL remains available long enough for the browser to begin the download.
 - [ ] Export with assets near and above the 80 MB encoded limit; confirm oversized exports are rejected during preflight before Base64 encoding begins.
 - [ ] Confirm imported image IDs are remapped and every image still renders.
 - [ ] Attempt an invalid or incomplete bundle; confirm import fails without leaving partial project or asset records.
@@ -72,4 +74,4 @@ Record the browser/device, date, results and any reproducible defects before clo
 
 ## Current verification status
 
-The core verification suite and its package script are committed. The suite currently covers 17 assertion groups, including malformed routes/settings, duplicate resources, unsupported image MIME types, malformed Base64 payloads and unreferenced bundled assets. The source changes, scripts and documentation have been re-fetched from GitHub and checked for the expected content. The automated suite, workspace typecheck, production build, browser runtime and Android-device checks have not yet been executed in a verified environment. Phase 2 therefore remains **implemented but not yet verified/closed**.
+The core verification suite and its package script are committed. The suite currently covers 17 assertion groups, including malformed routes/settings, duplicate resources, unsupported image MIME types, malformed Base64 payloads and unreferenced bundled assets. The source changes, scripts and documentation have been re-fetched from GitHub and checked for the expected content. Dashboard refresh no longer performs a destructive orphan-asset sweep, avoiding cross-tab races with assets being added before their project reference is saved. Explicit project deletion still cleans up unshared assets. Export download URLs are retained for 30 seconds to better accommodate slower mobile download handling. The automated suite, workspace typecheck, production build, browser runtime and Android-device checks have not yet been executed in a verified environment. Phase 2 therefore remains **implemented but not yet verified/closed**.
