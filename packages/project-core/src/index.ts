@@ -11,7 +11,7 @@ export interface NovaProject {
   createdAt: string;
   updatedAt: string;
 }
-export interface NovaPage { id: string; name: string; route: string; components: NovaComponent[] }
+export interface NovaPage { id: string; name: string; route: string; components: NovaComponent[]; settings?: { backgroundColor?: string; contentPadding?: number; scrollable?: boolean } }
 export interface NovaComponent { id: string; type: string; props: Record<string, unknown>; children?: NovaComponent[] }
 export interface NovaResource { id: string; kind: "image" | "icon" | "font" | "file"; name: string; path: string }
 export interface ProjectEnvelope { format: "nova-studio-project"; formatVersion: 1; project: NovaProject; assets?: PortableProjectAsset[] }
@@ -77,6 +77,7 @@ export function validateProject(value: unknown): string[] {
       if (typeof page.route !== "string" || !page.route.startsWith("/") || page.route.length > 256 || /[?#\s]/.test(page.route)) errors.push(`Page ${index + 1} route must be a valid path beginning with / and contain no query, fragment or whitespace.`);
       else if (routes.has(page.route)) errors.push(`Duplicate page route: ${page.route}`);
       else routes.add(page.route);
+      if (page.settings !== undefined && (!isRecord(page.settings) || (page.settings.backgroundColor !== undefined && (typeof page.settings.backgroundColor !== "string" || !/^#[0-9a-fA-F]{6}$/.test(page.settings.backgroundColor))) || (page.settings.contentPadding !== undefined && (!Number.isInteger(page.settings.contentPadding) || Number(page.settings.contentPadding) < 0 || Number(page.settings.contentPadding) > 48)) || (page.settings.scrollable !== undefined && typeof page.settings.scrollable !== "boolean"))) errors.push(`Page ${index + 1} settings are invalid.`);
       if (!Array.isArray(page.components)) errors.push(`Page ${index + 1} components must be an array.`);
       else validateComponents(page.components, `Page ${index + 1}`);
     });
