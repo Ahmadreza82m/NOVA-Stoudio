@@ -32,6 +32,7 @@ This checklist is the acceptance gate for closing Phase 2. Source implementation
 - [ ] Add a supported image up to 15 MB; confirm it renders in the canvas.
 - [ ] Replace and detach an image; confirm the asset library and usage counts update.
 - [ ] Confirm referenced images cannot be deleted and unused images can be deleted.
+- [ ] Remove an unused image, use Undo to restore it before leaving the editor, then remove it again, save and leave; confirm only the explicitly removed blob is deleted.
 - [ ] Rename an image and confirm its name survives reload.
 - [ ] Export a project containing images; import it into a clean browser profile.
 - [ ] On Android Chrome, export a project with images and confirm the downloaded file opens correctly; verify the temporary download URL remains available long enough for the browser to begin the download.
@@ -55,6 +56,8 @@ This checklist is the acceptance gate for closing Phase 2. Source implementation
 
 - [ ] Verify narrow Android viewport (320–360 CSS px), common phone width, tablet and desktop layouts.
 - [ ] Confirm no horizontal page overflow or clipped primary actions.
+- [ ] Confirm unfinished workspace destinations in the dashboard rail are disabled and clearly identified as unavailable, not clickable no-op controls.
+- [ ] Confirm the editor preview is clearly identified as a browser approximation rather than a live Android emulator.
 - [ ] Confirm page tabs, component library, layer tree and asset library can be reached by touch scrolling.
 - [ ] Confirm touch targets remain usable and safe-area spacing is respected.
 - [ ] Navigate interactive controls with a keyboard and verify visible focus indicators.
