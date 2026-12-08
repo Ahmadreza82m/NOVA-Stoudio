@@ -258,7 +258,8 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
   function duplicateSelected() {
     if (!selected) return;
     const duplicatedCount = countNested([selected]);
-    if (totalElements + duplicatedCount > 5000) { setNotice("This page has reached the 5000-element project limit."); return; }
+    const projectElementCount = project.pages.reduce((total, item) => total + countNested(item.components), 0);
+    if (projectElementCount + duplicatedCount > 5000) { setNotice("This project has reached the 5000-element limit."); return; }
     const duplicate = cloneComponentTree(selected);
     const result = insertAfter(components, selected.id, duplicate);
     if (!result.inserted) return;
