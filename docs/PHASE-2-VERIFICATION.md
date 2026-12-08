@@ -69,4 +69,4 @@ Record the browser/device, date, results and any reproducible defects before clo
 
 ## Current verification status
 
-The core verification suite and its package script are committed. The source changes, scripts and documentation have been re-fetched from GitHub and checked for the expected content. The automated suite, workspace typecheck, production build, browser runtime and Android-device checks have not yet been executed in a verified environment. Phase 2 therefore remains **implemented but not yet verified/closed**.
+The core verification suite and its package script are committed. The suite currently covers 17 assertion groups, including malformed routes/settings, duplicate resources, unsupported image MIME types, malformed Base64 payloads and unreferenced bundled assets. The source changes, scripts and documentation have been re-fetched from GitHub and checked for the expected content. The automated suite, workspace typecheck, production build, browser runtime and Android-device checks have not yet been executed in a verified environment. Phase 2 therefore remains **implemented but not yet verified/closed**.
