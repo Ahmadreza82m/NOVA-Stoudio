@@ -25,12 +25,19 @@ Important limitation: local browser storage is not cloud sync. Users should expo
 5. The user receives APK/AAB artifacts and a build report.
 
 ## Not implemented yet
-- Full visual editor, complete component library and design-token system.
+- Advanced visual-design capabilities beyond the current first implementation slice: full design-token system, responsive constraint engine, component variants and complete asset/font workflows.
 - Logic graph editor and execution semantics.
 - Data/backend connectors.
 - Advanced asset-library workflows and navigation editor (initial local image library management is implemented).
 - Kotlin/Compose generator and Android runtime template.
 - Preview, automated product tests and Android build pipeline.
+
+## Verification strategy
+
+- `pnpm test:core` runs a dependency-light Node-based verification suite against the TypeScript project model. It covers valid project creation, serialization round-trips, invalid metadata, duplicate routes and nested IDs, dangling image references, portable asset round-trips, missing/duplicate assets and legacy bundle compatibility.
+- `pnpm typecheck` checks the workspace TypeScript projects.
+- `pnpm build` runs the studio TypeScript check and production Vite build.
+- Browser/device verification remains a separate required gate for IndexedDB persistence, autosave timing, interrupted saves, before-unload protection, image lifecycle, responsive layout and touch interactions. Passing static checks alone does not close this gate.
 
 ## Engineering constraints
 - Use stable IDs for all editable entities.
