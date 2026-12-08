@@ -331,11 +331,15 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
   }, [saved, saving]);
   useEffect(() => {
     function handleHistoryShortcut(event: KeyboardEvent) {
-      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z") return;
+      if (!(event.ctrlKey || event.metaKey)) return;
+      const key = event.key.toLowerCase();
+      const isUndo = key === "z" && !event.shiftKey;
+      const isRedo = (key === "z" && event.shiftKey) || (key === "y" && !event.shiftKey);
+      if (!isUndo && !isRedo) return;
       const target = event.target as HTMLElement | null;
       if (target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) return;
       event.preventDefault();
-      if (event.shiftKey) redo();
+      if (isRedo) redo();
       else undo();
     }
     window.addEventListener("keydown", handleHistoryShortcut);
