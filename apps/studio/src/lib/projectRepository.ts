@@ -56,5 +56,6 @@ export const assetRepository = {
     const record = await withAssetStore<{ id: string; blob: Blob } | undefined>("readonly", store => store.get(id));
     return record?.blob ?? null;
   },
+  list: () => withAssetStore<Array<{ id: string; blob: Blob; updatedAt: string }>>("readonly", store => store.getAll()),
   remove: (id: string) => withAssetStore<undefined>("readwrite", store => store.delete(id))
 };
