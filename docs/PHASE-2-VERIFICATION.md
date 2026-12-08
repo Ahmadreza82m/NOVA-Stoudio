@@ -19,7 +19,7 @@ This checklist is the acceptance gate for closing Phase 2. Source implementation
 - [ ] Edit text, typography, colors, spacing, sizing, borders, opacity, shadows and accessibility labels.
 - [ ] Nest elements inside containers and confirm the layer tree mirrors the hierarchy.
 - [ ] Collapse a layer branch, select a deeply nested element and confirm its ancestors expand.
-- [ ] Reorder siblings using inspector controls on touch and drag-and-drop where supported.
+- [ ] Reorder siblings using inspector controls and per-layer up/down controls on touch; verify first/last items disable the unavailable direction, and test drag-and-drop separately where supported.
 - [ ] Duplicate a nested subtree; confirm all descendant IDs are unique.
 - [ ] Undo and redo edits, including page changes and nested component operations.
 - [ ] Change preview zoom; confirm it does not modify saved project data.
