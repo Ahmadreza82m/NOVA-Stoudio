@@ -33,10 +33,14 @@ function App() {
     try {
       const project = createEmptyProject(name.trim() || "Untitled project");
       await projectRepository.save(project);
-      await refresh();
       setName("");
       setCreating(false);
-      setNotice({kind:"success",text:"Project created and saved on this device."});
+      try {
+        await refresh();
+        setNotice({kind:"success",text:"Project created and saved on this device."});
+      } catch {
+        setNotice({kind:"error",text:"Project was created and saved, but the dashboard could not refresh. Reload the page to see it."});
+      }
     } catch (error) {
       setNotice({kind:"error",text:error instanceof Error ? error.message : "Could not create this project."});
     } finally {
