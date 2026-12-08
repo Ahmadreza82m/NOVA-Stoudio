@@ -37,14 +37,33 @@ function openDatabase(): Promise<IDBDatabase> {
 async function withStore<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, mode);
-    const request = action(tx.objectStore(STORE));
-    let result: T | undefined;
-    request.onsuccess = () => { result = request.result; };
-    request.onerror = () => { reject(request.error ?? new Error("Project storage operation failed.")); };
-    tx.oncomplete = () => { db.close(); resolve(result as T); };
-    tx.onerror = () => { db.close(); reject(tx.error ?? new Error("Project storage transaction failed.")); };
-    tx.onabort = () => { db.close(); reject(tx.error ?? new Error("Project storage transaction was aborted.")); };
+    let tx: IDBTransaction;
+    let settled = false;
+    const fail = (error: Error) => {
+      if (settled) return;
+      settled = true;
+      db.close();
+      reject(error);
+    };
+    try {
+      tx = db.transaction(STORE, mode);
+      const request = action(tx.objectStore(STORE));
+      let result: T | undefined;
+      request.onsuccess = () => { result = request.result; };
+      request.onerror = () => {
+        fail(request.error ?? new Error("Project storage operation failed."));
+      };
+      tx.oncomplete = () => {
+        if (settled) return;
+        settled = true;
+        db.close();
+        resolve(result as T);
+      };
+      tx.onerror = () => fail(tx.error ?? new Error("Project storage transaction failed."));
+      tx.onabort = () => fail(tx.error ?? new Error("Project storage transaction was aborted."));
+    } catch (error) {
+      fail(error instanceof Error ? error : new Error("Could not start project storage operation."));
+    }
   });
 }
 export const projectRepository = {
@@ -56,14 +75,33 @@ export const projectRepository = {
 async function withAssetStore<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(ASSET_STORE, mode);
-    const request = action(tx.objectStore(ASSET_STORE));
-    let result: T | undefined;
-    request.onsuccess = () => { result = request.result; };
-    request.onerror = () => { reject(request.error ?? new Error("Asset storage operation failed.")); };
-    tx.oncomplete = () => { db.close(); resolve(result as T); };
-    tx.onerror = () => { db.close(); reject(tx.error ?? new Error("Asset storage transaction failed.")); };
-    tx.onabort = () => { db.close(); reject(tx.error ?? new Error("Asset storage transaction was aborted.")); };
+    let tx: IDBTransaction;
+    let settled = false;
+    const fail = (error: Error) => {
+      if (settled) return;
+      settled = true;
+      db.close();
+      reject(error);
+    };
+    try {
+      tx = db.transaction(ASSET_STORE, mode);
+      const request = action(tx.objectStore(ASSET_STORE));
+      let result: T | undefined;
+      request.onsuccess = () => { result = request.result; };
+      request.onerror = () => {
+        fail(request.error ?? new Error("Asset storage operation failed."));
+      };
+      tx.oncomplete = () => {
+        if (settled) return;
+        settled = true;
+        db.close();
+        resolve(result as T);
+      };
+      tx.onerror = () => fail(tx.error ?? new Error("Asset storage transaction failed."));
+      tx.onabort = () => fail(tx.error ?? new Error("Asset storage transaction was aborted."));
+    } catch (error) {
+      fail(error instanceof Error ? error : new Error("Could not start asset storage operation."));
+    }
   });
 }
 export const assetRepository = {
