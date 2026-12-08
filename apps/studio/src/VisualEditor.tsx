@@ -52,6 +52,7 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(true);
   const [notice, setNotice] = useState("");
+  const [zoom, setZoom] = useState(100);
   const page = project.pages.find(item => item.id === activePageId) ?? project.pages[0];
   const components = page?.components ?? [];
   const selected = useMemo(() => components.find(c => c.id === selectedId) ?? null, [components, selectedId]);
@@ -61,7 +62,9 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
   }
   function addPage() {
     const index = project.pages.length + 1;
-    const nextPage = { id: uid(), name: `Page ${index}`, route: `/page-${index}`, components: [] as NovaComponent[] };
+    let routeIndex = index;
+    while (project.pages.some(item => item.route === `/page-${routeIndex}`)) routeIndex += 1;
+    const nextPage = { id: uid(), name: `Page ${index}`, route: `/page-${routeIndex}`, components: [] as NovaComponent[] };
     setProject(current => ({ ...current, pages: [...current.pages, nextPage], updatedAt: new Date().toISOString() }));
     setActivePageId(nextPage.id); setSelectedId(null); setSaved(false);
   }
@@ -121,8 +124,8 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
         <div className="library-note"><Layers3 size={16}/><span>Elements are stored in your project model and can be edited at any time.</span></div>
       </section>
       <section className="editor-canvas-panel">
-        <div className="canvas-toolbar"><div><span className="editor-kicker">CANVAS</span><b>Screen preview</b></div><span className="canvas-scale"><Eye size={14}/> 100%</span></div>
-        <div className="canvas-stage"><div className="phone-frame"><div className="phone-camera"/><div className="phone-screen"><div className="preview-status"><span>9:41</span><span>•••　▰</span></div><div className="preview-appbar"><span>{page?.name ?? project.name}</span><span>⋯</span></div><div className="preview-content">{components.length === 0 ? <div className="canvas-empty"><span><MousePointer2 size={21}/></span><b>Your screen starts here</b><small>Add a component from the left panel to begin designing.</small></div> : components.map(component => <PreviewComponent key={component.id} component={component} selected={component.id === selectedId} onSelect={() => setSelectedId(component.id)}/>)}</div><div className="preview-nav"><i/><i/><i/></div></div></div></div>
+        <div className="canvas-toolbar"><div><span className="editor-kicker">CANVAS</span><b>Screen preview</b></div><div className="canvas-zoom"><Eye size={14}/><input aria-label="Preview zoom" type="range" min="65" max="125" step="5" value={zoom} onChange={e => setZoom(Number(e.target.value))}/><span>{zoom}%</span></div></div>
+        <div className="canvas-stage"><div className="phone-frame" style={{ transform: `scale(${zoom / 100})`, transformOrigin: "top center", marginBottom: `${(zoom - 100) * 2.8}px` }}><div className="phone-camera"/><div className="phone-screen"><div className="preview-status"><span>9:41</span><span>•••　▰</span></div><div className="preview-appbar"><span>{page?.name ?? project.name}</span><span>⋯</span></div><div className="preview-content">{components.length === 0 ? <div className="canvas-empty"><span><MousePointer2 size={21}/></span><b>Your screen starts here</b><small>Add a component from the left panel to begin designing.</small></div> : components.map(component => <PreviewComponent key={component.id} component={component} selected={component.id === selectedId} onSelect={() => setSelectedId(component.id)}/>)}</div><div className="preview-nav"><i/><i/><i/></div></div></div></div>
         <div className="canvas-footer"><span><span className="canvas-dot"/> Preview updates as you edit</span><span>{components.length} elements</span></div>
       </section>
       <aside className="editor-inspector">
