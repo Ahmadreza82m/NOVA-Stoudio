@@ -26,9 +26,14 @@ function App() {
   async function deleteProject(project: NovaProject) {
     if (!window.confirm(`Delete “${project.name}”? This cannot be undone.`)) return;
     const sharedAssetIds = new Set(projects.filter(item => item.id !== project.id).flatMap(item => item.resources.filter(resource => resource.kind === "image").map(resource => resource.id)));
-    await Promise.all(project.resources.filter(resource => resource.kind === "image" && !sharedAssetIds.has(resource.id)).map(resource => assetRepository.remove(resource.id).catch(() => undefined)));
-    await projectRepository.remove(project.id); await refresh(); setMenuId(null);
-    setNotice({kind:"success",text:"Project deleted from this device."});
+    const assetsToDelete = project.resources.filter(resource => resource.kind === "image" && !sharedAssetIds.has(resource.id));
+    await projectRepository.remove(project.id);
+    const cleanup = await Promise.all(assetsToDelete.map(resource => assetRepository.remove(resource.id).then(() => true).catch(() => false)));
+    await refresh();
+    setMenuId(null);
+    setNotice(cleanup.some(ok => !ok)
+      ? {kind:"error",text:"Project deleted, but some unused image files could not be cleaned up."}
+      : {kind:"success",text:"Project and its unused local images deleted."});
   }
   async function renameProject(project: NovaProject) {
     const next = window.prompt("Project name", project.name);
