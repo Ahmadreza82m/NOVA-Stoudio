@@ -57,7 +57,11 @@ export function validateProject(value: unknown): string[] {
         else if (componentIds.has(component.id)) errors.push(`Duplicate component ID: ${component.id}`);
         else componentIds.add(component.id);
         if (typeof component.type !== "string" || !component.type.trim()) errors.push(`${label} needs a component type.`);
-        if (!isRecord(component.props)) errors.push(`${label} properties must be an object.`);\n        else if (component.props.assetId !== undefined) {\n          if (typeof component.props.assetId !== "string" || !validId(component.props.assetId)) errors.push(`${label} has an invalid image asset reference.`);\n          else referencedAssetIds.add(component.props.assetId);\n        }
+        if (!isRecord(component.props)) errors.push(`${label} properties must be an object.`);
+        else if (component.props.assetId !== undefined) {
+          if (typeof component.props.assetId !== "string" || !validId(component.props.assetId)) errors.push(`${label} has an invalid image asset reference.`);
+          else referencedAssetIds.add(component.props.assetId);
+        }
         if (component.children !== undefined) {
           if (!Array.isArray(component.children)) errors.push(`${label} children must be an array.`);
           else validateComponents(component.children, pageLabel, `nested in ${component.id}`, depth + 1);
