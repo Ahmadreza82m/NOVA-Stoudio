@@ -138,3 +138,6 @@ button:focus-visible,[role="button"]:focus-visible,input:focus-visible,textarea:
 .layer-reorder button:hover,.layer-reorder button:focus-visible{background:#eef1fc;border-color:#dfe4f8;color:#5266ad;outline:none}
 .layer-row.selected .layer-reorder button{color:#6374b8}
 @media(max-width:650px){.layer-reorder{opacity:1}.layer-reorder button{width:30px;height:30px;background:#f7f8fb}.layer-row{min-height:38px;height:auto}.layer-select{min-height:36px}}
+
+
+.layer-reorder button:disabled{opacity:.28;cursor:not-allowed;background:transparent;border-color:transparent}
