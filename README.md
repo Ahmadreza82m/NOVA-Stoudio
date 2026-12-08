@@ -15,10 +15,10 @@ NOVA Studio is a mobile-first authoring environment for creating native Android 
 ### Visual Design Studio — first implementation slice
 - Open a saved project in a phone-oriented visual editor.
 - Add Text, Button, Card, Column, Row, Image and Spacer components.
-- Edit available content, colors, backgrounds, font size, padding, radius, width, height and text alignment.
+- Edit available content, colors, backgrounds, font size and weight, line height, letter spacing, italic/underline/strike styling, padding, radius, width, height and text alignment.
 - Configure container child spacing, child alignment and content distribution with a live preview.
 - Compose nested Card/Column/Row layouts and add child elements from the inspector.
-- Recursively render, select, edit, reorder and remove nested elements.
+- Recursively render, select, edit, reorder and remove nested elements. A collapsible hierarchy panel exposes nested layers and supports direct selection from the layer tree.
 - Duplicate selected components, including nested subtrees, with fresh IDs and insertion beside the original element.
 - Guard component duplication against the project-wide 5000-component limit.
 - Reorder elements using drag-and-drop where browser drag events are supported; inspector move controls also support touch-first use.
@@ -32,8 +32,8 @@ NOVA Studio is a mobile-first authoring environment for creating native Android 
 
 - The phone preview is a browser-rendered approximation, not an Android emulator or pixel-identical Compose renderer.
 - Drag-and-drop depends on browser support; touch users can reorder siblings with the inspector controls.
-- Component styling and layout options are still a limited first slice. Responsive constraints, advanced layout systems, assets, typography systems, component variants and full navigation behavior are not complete.
-- Undo/redo and persistence are implemented in code but have not yet been verified through browser runtime tests.
+- Component styling and layout options are still a limited first slice. Responsive constraints, advanced layout systems, asset management, font-family selection, component variants and full navigation behavior are not complete.
+- Undo/redo history snapshots the latest project state, and saves capture a stable revision so edits made during an in-flight save remain marked unsaved. These flows and IndexedDB persistence are implemented in code but have not yet been verified through browser runtime tests.
 - No Kotlin/Jetpack Compose code generator, logic editor, data/backend studio, device testing pipeline or APK/AAB build pipeline exists yet.
 
 ## Development
