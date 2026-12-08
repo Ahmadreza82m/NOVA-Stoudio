@@ -40,3 +40,8 @@ Important limitation: local browser storage is not cloud sync. Users should expo
 - Treat generated code as deterministic output from the project model.
 - Mark features as implemented only after tests verify them.
 - Keep GitHub Actions / APK-AAB workflows deferred until the final build phase.
+
+
+## Visual editor implementation slice
+
+The current editor operates on the shared `NovaProject.pages` model. Each page owns an ordered component list; components retain stable IDs, typed-by-convention `type` strings, extensible `props` records, and optional nested `children`. The editor supports page creation, selection, rename and deletion (while preserving at least one page), basic component insertion and property editing, order changes, and explicit local persistence. Core validation now checks component identity, type, props shape, and recursive child arrays. The current preview is a browser-rendered approximation for authoring feedback; it is not evidence of generated Compose fidelity. Drag-and-drop, full nested-container editing, undo/redo, code generation, and automated verification remain outstanding.
