@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowDown, ArrowUp, Check, ChevronDown, Columns2, Eye, Image, Layers3, LayoutGrid, MousePointer2, Plus, Save, Smartphone, Trash2, Type, RectangleHorizontal, Undo2, Redo2 } from "lucide-react";
 import type { CSSProperties } from "react";
 import type { NovaComponent, NovaProject } from "@nova/project-core";
@@ -161,6 +161,18 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
   function updateComponents(next: NovaComponent[]) {
     updateProject(current => ({ ...current, pages: current.pages.map(p => p.id === page?.id ? { ...p, components: next } : p), updatedAt: new Date().toISOString() }));
   }
+  useEffect(() => {
+    function handleHistoryShortcut(event: KeyboardEvent) {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z") return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) return;
+      event.preventDefault();
+      if (event.shiftKey) redo();
+      else undo();
+    }
+    window.addEventListener("keydown", handleHistoryShortcut);
+    return () => window.removeEventListener("keydown", handleHistoryShortcut);
+  }, [project, activePageId]);
   function addPage() {
     const index = project.pages.length + 1;
     let routeIndex = index;
