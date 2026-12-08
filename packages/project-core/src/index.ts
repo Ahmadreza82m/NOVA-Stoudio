@@ -135,11 +135,14 @@ export function serializeProjectBundle(project: NovaProject, assets: PortablePro
   if (errors.length) throw new Error(errors.join("\n"));
   if (assets.length > 1000) throw new Error("A project bundle cannot contain more than 1000 image assets.");
   const seen = new Set<string>();
+  let totalBase64Bytes = 0;
   for (const asset of assets) {
     if (!validId(asset.id) || seen.has(asset.id)) throw new Error("The project bundle contains an invalid or duplicate asset ID.");
     seen.add(asset.id);
     if (!IMAGE_MIME_TYPES.has(asset.mimeType)) throw new Error("The project bundle contains an unsupported image format.");
     if (!isValidBase64(asset.dataBase64)) throw new Error("An image asset in the project bundle is invalid or too large.");
+    totalBase64Bytes += asset.dataBase64.length;
+    if (totalBase64Bytes > 80 * 1024 * 1024) throw new Error("The combined image assets exceed the 80 MB portable bundle limit.");
     if (!project.resources.some(resource => resource.id === asset.id && resource.kind === "image")) throw new Error("The project bundle contains an image not referenced by its project.");
   }
   const missing = project.resources.filter(resource => resource.kind === "image" && !seen.has(resource.id));
@@ -159,8 +162,11 @@ export function parseProjectBundle(raw: string): ParsedProjectBundle {
   if (!Array.isArray(rawAssets) || rawAssets.length > 1000) throw new Error("Project image assets must be an array containing no more than 1000 items.");
   const seen = new Set<string>();
   const assets: PortableProjectAsset[] = [];
+  let totalBase64Bytes = 0;
   for (const item of rawAssets) {
     if (!isRecord(item) || !validId(item.id) || typeof item.mimeType !== "string" || !IMAGE_MIME_TYPES.has(item.mimeType) || !isValidBase64(item.dataBase64)) throw new Error("A bundled image asset is invalid or unsupported.");
+    totalBase64Bytes += item.dataBase64.length;
+    if (totalBase64Bytes > 80 * 1024 * 1024) throw new Error("The combined image assets exceed the 80 MB portable bundle limit.");
     if (seen.has(item.id)) throw new Error("Duplicate bundled asset ID: " + item.id);
     if (!project.resources.some(resource => resource.id === item.id && resource.kind === "image")) throw new Error("Unreferenced bundled image: " + item.id);
     seen.add(item.id);
