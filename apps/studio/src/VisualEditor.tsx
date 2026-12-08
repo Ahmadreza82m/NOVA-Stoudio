@@ -222,6 +222,7 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
   const [assetSizes, setAssetSizes] = useState<Record<string, number>>({});
   const [assetBusy, setAssetBusy] = useState(false);
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const pendingAssetDeletionRef = useRef<Set<string>>(new Set());
   const projectRef = useRef(initialProject);
   const revisionRef = useRef(0);
   const autoSaveRevisionRef = useRef(-1);
@@ -417,8 +418,9 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
     const usage = countAssetUsage(assetId);
     if (usage > 0) { setNotice(`This image is used by ${usage} element(s). Remove it from those elements before deleting it.`); return; }
     if (!window.confirm(`Delete “${name}” from this project's image library?`)) return;
+    pendingAssetDeletionRef.current.add(assetId);
     updateProject(current => ({ ...current, resources: current.resources.filter(resource => resource.id !== assetId), updatedAt: new Date().toISOString() }));
-    setNotice("Image removed from the project library. The unused file will be cleaned up after you leave the editor, so Undo remains available.");
+    setNotice("Image removed from the project library. Its file will be deleted after you leave the editor; Undo can restore it until then.");
   }
   async function uploadImage(file?: File) {
     if (!file || !selected || selected.type !== "image") return;
@@ -496,6 +498,11 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
   }, [project, saved, saving]);
   async function goBack() {
     if ((!saved || saving) && !(await save())) return;
+    const retainedIds = new Set(projectRef.current.resources.filter(resource => resource.kind === "image").map(resource => resource.id));
+    const deletions = [...pendingAssetDeletionRef.current].filter(id => !retainedIds.has(id));
+    const results = await Promise.all(deletions.map(id => assetRepository.remove(id).then(() => true).catch(() => false)));
+    pendingAssetDeletionRef.current.clear();
+    if (results.some(result => !result)) setNotice("Project saved, but one or more unused image files could not be deleted from local storage.");
     onBack();
   }
   return <main className="editor-shell">
@@ -504,7 +511,7 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
       <div className="editor-project-title"><span className="editor-brand">NOVA <b>STUDIO</b></span><i/> <strong>{project.name}</strong></div>
       <div className="editor-actions"><button className="history-button" onClick={undo} disabled={pastRef.current.length === 0} aria-label="Undo" title="Undo"><Undo2 size={15}/></button><button className="history-button" onClick={redo} disabled={futureRef.current.length === 0} aria-label="Redo" title="Redo"><Redo2 size={15}/></button><span className={saved ? "save-state" : "save-state unsaved"}>{saved ? <Check size={13}/> : <span className="unsaved-dot"/>}{saved ? "Saved" : "Unsaved"}</span><button className="editor-save" onClick={() => void save()} disabled={saving}><Save size={15}/>{saving ? "Saving…" : "Save"}</button></div>
     </header>
-    <div className="editor-heading"><div><span className="editor-kicker">VISUAL DESIGN STUDIO / {String(project.pages.findIndex(item => item.id === page?.id) + 1).padStart(2, "0")}</span><h1>{page?.name ?? "New page"}</h1><p>Build your screen by adding elements, then select any element to edit its properties.</p></div><div className="device-chip"><Smartphone size={15}/> Android phone <span>·</span> Live preview</div></div>
+    <div className="editor-heading"><div><span className="editor-kicker">VISUAL DESIGN STUDIO / {String(project.pages.findIndex(item => item.id === page?.id) + 1).padStart(2, "0")}</span><h1>{page?.name ?? "New page"}</h1><p>Build your screen by adding elements, then select any element to edit its properties.</p></div><div className="device-chip"><Smartphone size={15}/> Phone canvas <span>·</span> Browser preview</div></div>
     <div className="page-strip"><div className="page-strip-label"><span className="editor-kicker">SCREENS</span><b>{project.pages.length} pages</b></div><div className="page-tabs">{project.pages.map((item, index) => <button key={item.id} className={item.id === page?.id ? "page-tab active" : "page-tab"} onClick={() => { setActivePageId(item.id); setSelectedId(null); }}><span>{String(index + 1).padStart(2, "0")}</span>{item.name}</button>)}<button className="add-page-button" onClick={addPage}><Plus size={14}/> Add page</button></div><div className="page-actions"><button onClick={renamePage} disabled={!page}>Rename</button><button onClick={removePage} disabled={project.pages.length <= 1}>Delete</button></div></div>
     <div className="editor-layout">
       <section className="editor-library">
