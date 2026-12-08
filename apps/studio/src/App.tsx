@@ -97,11 +97,22 @@ function App() {
   }
   async function exportProject(project: NovaProject) {
     try {
-      const assets = [];
-      for (const resource of project.resources.filter(item => item.kind === "image")) {
+      const imageResources = project.resources.filter(item => item.kind === "image");
+      if (imageResources.length > 1000) throw new Error("A project cannot export more than 1000 image assets.");
+      const exportFiles: { id: string; mimeType: string; blob: Blob }[] = [];
+      let estimatedBase64Size = 0;
+      for (const resource of imageResources) {
         const blob = await assetRepository.get(resource.id);
         if (!blob) throw new Error(`Image “${resource.name}” is missing from local storage. Re-add it before exporting.`);
-        assets.push({ id: resource.id, mimeType: blob.type || "image/png", dataBase64: await blobToBase64(blob) });
+        const mimeType = blob.type || "image/png";
+        if (!["image/png","image/jpeg","image/webp","image/gif","image/avif"].includes(mimeType)) throw new Error(`Image “${resource.name}” uses an unsupported format. Re-add it as PNG, JPEG, WebP, GIF or AVIF.`);
+        estimatedBase64Size += Math.ceil(blob.size / 3) * 4;
+        if (estimatedBase64Size > 80 * 1024 * 1024) throw new Error("The image assets exceed the 80 MB portable export limit. Remove some images and try again.");
+        exportFiles.push({ id: resource.id, mimeType, blob });
+      }
+      const assets = [];
+      for (const file of exportFiles) {
+        assets.push({ id: file.id, mimeType: file.mimeType, dataBase64: await blobToBase64(file.blob) });
       }
       const blob = new Blob([serializeProjectBundle(project, assets)],{type:"application/json"});
       const url = URL.createObjectURL(blob); const a = document.createElement("a");
