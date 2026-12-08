@@ -27,6 +27,7 @@ This checklist is the acceptance gate for closing Phase 2. Source implementation
 - [ ] Reorder siblings using inspector controls and per-layer up/down controls on touch; verify first/last items disable the unavailable direction, and test drag-and-drop separately where supported.
 - [ ] Attempt to drag a component subtree into a location that would exceed 64 nesting levels and into its own descendant; confirm both moves are rejected with a clear notice.
 - [ ] Duplicate a nested subtree; confirm all descendant IDs are unique.
+- [ ] Duplicate a deeply nested component subtree near the 64-level limit; confirm a duplicate that would exceed the limit is rejected.
 - [ ] Undo and redo edits, including page changes and nested component operations; verify Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z and Ctrl/Cmd+Y outside editable fields.
 - [ ] Change preview zoom; confirm it does not modify saved project data.
 
