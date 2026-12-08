@@ -1,0 +1,121 @@
+import { useMemo, useState } from "react";
+import { ArrowLeft, ArrowDown, ArrowUp, Check, ChevronDown, Columns2, Eye, Image, Layers3, LayoutGrid, MousePointer2, Plus, Save, Smartphone, Trash2, Type, RectangleHorizontal } from "lucide-react";
+import type { CSSProperties } from "react";
+import type { NovaComponent, NovaProject } from "@nova/project-core";
+import { projectRepository } from "./lib/projectRepository";
+
+type Props = { project: NovaProject; onBack: () => void };
+type ComponentKind = "text" | "button" | "card" | "column" | "row" | "spacer" | "image";
+const library: { type: ComponentKind; label: string; icon: typeof Type; hint: string }[] = [
+  { type: "text", label: "Text", icon: Type, hint: "A text element" },
+  { type: "button", label: "Button", icon: RectangleHorizontal, hint: "An interactive button" },
+  { type: "card", label: "Card", icon: LayoutGrid, hint: "A surfaced container" },
+  { type: "column", label: "Column", icon: Columns2, hint: "Vertical layout container" },
+  { type: "row", label: "Row", icon: Columns2, hint: "Horizontal layout container" },
+  { type: "image", label: "Image", icon: Image, hint: "An image placeholder" },
+  { type: "spacer", label: "Spacer", icon: ChevronDown, hint: "Flexible empty space" }
+];
+const uid = () => globalThis.crypto?.randomUUID?.() ?? `component-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+function makeComponent(type: ComponentKind): NovaComponent {
+  const defaults: Record<ComponentKind, Record<string, unknown>> = {
+    text: { text: "Your headline", color: "#20283b", fontSize: 22, weight: "700", align: "start" },
+    button: { text: "Get started", color: "#ffffff", background: "#35446d", fontSize: 14, padding: 14, radius: 12 },
+    card: { text: "Card content", color: "#293248", background: "#f4f5fa", padding: 18, radius: 16 },
+    column: { text: "Column container", color: "#526080", background: "#f7f8fc", padding: 14, radius: 12 },
+    row: { text: "Row container", color: "#526080", background: "#f7f8fc", padding: 14, radius: 12 },
+    image: { text: "Image placeholder", color: "#78839a", background: "#edf0f7", height: 128, radius: 14 },
+    spacer: { height: 24 }
+  };
+  return { id: uid(), type, props: defaults[type] };
+}
+function PreviewComponent({ component, selected, onSelect }: { component: NovaComponent; selected: boolean; onSelect: () => void }) {
+  const p = component.props;
+  const style: CSSProperties = {
+    color: typeof p.color === "string" ? p.color : undefined,
+    background: typeof p.background === "string" ? p.background : undefined,
+    fontSize: typeof p.fontSize === "number" ? p.fontSize : undefined,
+    fontWeight: p.weight === "700" ? 700 : 500,
+    padding: typeof p.padding === "number" ? p.padding : undefined,
+    borderRadius: typeof p.radius === "number" ? p.radius : undefined,
+    textAlign: p.align === "center" ? "center" : p.align === "end" ? "right" : "left",
+    minHeight: typeof p.height === "number" ? p.height : undefined
+  };
+  const label = typeof p.text === "string" ? p.text : component.type;
+  return <button type="button" className={`preview-element ${component.type} ${selected ? "is-selected" : ""}`} style={style} onClick={onSelect}>
+    {component.type === "image" ? <span className="image-placeholder"><Image size={24}/><small>{label}</small></span> : component.type === "spacer" ? <span className="spacer-hint">Spacer · {String(p.height ?? 24)} px</span> : label}
+  </button>;
+}
+export default function VisualEditor({ project: initialProject, onBack }: Props) {
+  const [project, setProject] = useState(initialProject);
+  const [selectedId, setSelectedId] = useState<string | null>(initialProject.pages[0]?.components[0]?.id ?? null);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(true);
+  const [notice, setNotice] = useState("");
+  const page = project.pages[0];
+  const components = page?.components ?? [];
+  const selected = useMemo(() => components.find(c => c.id === selectedId) ?? null, [components, selectedId]);
+  function updateComponents(next: NovaComponent[]) {
+    setProject(current => ({ ...current, pages: current.pages.map((p, i) => i === 0 ? { ...p, components: next } : p), updatedAt: new Date().toISOString() }));
+    setSaved(false);
+  }
+  function add(type: ComponentKind) {
+    const item = makeComponent(type);
+    updateComponents([...components, item]);
+    setSelectedId(item.id);
+  }
+  function updateProp(key: string, value: unknown) {
+    if (!selected) return;
+    updateComponents(components.map(c => c.id === selected.id ? { ...c, props: { ...c.props, [key]: value } } : c));
+  }
+  function move(direction: -1 | 1) {
+    if (!selected) return;
+    const index = components.findIndex(c => c.id === selected.id);
+    const target = index + direction;
+    if (target < 0 || target >= components.length) return;
+    const next = [...components]; [next[index], next[target]] = [next[target], next[index]];
+    updateComponents(next);
+  }
+  async function save() {
+    setSaving(true); setNotice("");
+    try { await projectRepository.save({ ...project, updatedAt: new Date().toISOString() }); setSaved(true); setNotice("All changes saved on this device."); }
+    catch (error) { setNotice(error instanceof Error ? error.message : "Could not save this project."); }
+    finally { setSaving(false); }
+  }
+  return <main className="editor-shell">
+    <header className="editor-topbar">
+      <button className="editor-back" onClick={onBack} aria-label="Back to projects"><ArrowLeft size={18}/></button>
+      <div className="editor-project-title"><span className="editor-brand">NOVA <b>STUDIO</b></span><i/> <strong>{project.name}</strong></div>
+      <div className="editor-actions"><span className={saved ? "save-state" : "save-state unsaved"}>{saved ? <Check size={13}/> : <span className="unsaved-dot"/>}{saved ? "Saved" : "Unsaved"}</span><button className="editor-save" onClick={() => void save()} disabled={saving}><Save size={15}/>{saving ? "Saving…" : "Save"}</button></div>
+    </header>
+    <div className="editor-heading"><div><span className="editor-kicker">VISUAL DESIGN STUDIO / PAGE 01</span><h1>{page?.name ?? "New page"}</h1><p>Build your screen by adding elements, then select any element to edit its properties.</p></div><div className="device-chip"><Smartphone size={15}/> Android phone <span>·</span> Live preview</div></div>
+    <div className="editor-layout">
+      <section className="editor-library">
+        <div className="panel-heading"><div><span className="editor-kicker">BUILD</span><h2>Components</h2></div><span className="component-count">{components.length} added</span></div>
+        <div className="component-library">{library.map(item => { const Icon = item.icon; return <button className="library-item" key={item.type} onClick={() => add(item.type)}><span className="library-icon"><Icon size={17}/></span><span><b>{item.label}</b><small>{item.hint}</small></span><Plus size={15} className="library-add"/></button>; })}</div>
+        <div className="library-note"><Layers3 size={16}/><span>Elements are stored in your project model and can be edited at any time.</span></div>
+      </section>
+      <section className="editor-canvas-panel">
+        <div className="canvas-toolbar"><div><span className="editor-kicker">CANVAS</span><b>Screen preview</b></div><span className="canvas-scale"><Eye size={14}/> 100%</span></div>
+        <div className="canvas-stage"><div className="phone-frame"><div className="phone-camera"/><div className="phone-screen"><div className="preview-status"><span>9:41</span><span>•••　▰</span></div><div className="preview-appbar"><span>{project.name}</span><span>⋯</span></div><div className="preview-content">{components.length === 0 ? <div className="canvas-empty"><span><MousePointer2 size={21}/></span><b>Your screen starts here</b><small>Add a component from the left panel to begin designing.</small></div> : components.map(component => <PreviewComponent key={component.id} component={component} selected={component.id === selectedId} onSelect={() => setSelectedId(component.id)}/>)}</div><div className="preview-nav"><i/><i/><i/></div></div></div></div>
+        <div className="canvas-footer"><span><span className="canvas-dot"/> Preview updates as you edit</span><span>{components.length} elements</span></div>
+      </section>
+      <aside className="editor-inspector">
+        <div className="panel-heading"><div><span className="editor-kicker">PROPERTIES</span><h2>{selected ? library.find(x => x.type === selected.type)?.label ?? selected.type : "Inspector"}</h2></div><span className="inspector-symbol"><LayoutGrid size={16}/></span></div>
+        {!selected ? <div className="inspector-empty"><MousePointer2 size={22}/><b>Select an element</b><span>Choose an element on the phone preview or add a new one to edit its properties.</span></div> : <div className="inspector-fields">
+          <label className="property-label">Content</label>
+          {selected.type !== "spacer" && <input className="property-input" value={String(selected.props.text ?? "")} onChange={e => updateProp("text", e.target.value)} placeholder="Element text"/>}
+          <div className="property-divider"/>
+          {selected.type !== "spacer" && <><label className="property-label">Text color</label><div className="color-control"><input type="color" value={String(selected.props.color ?? "#20283b")} onChange={e => updateProp("color", e.target.value)}/><code>{String(selected.props.color ?? "#20283b")}</code></div></>}
+          {["button","card","column","row","image"].includes(selected.type) && <><label className="property-label">Background</label><div className="color-control"><input type="color" value={String(selected.props.background ?? "#f4f5fa")} onChange={e => updateProp("background", e.target.value)}/><code>{String(selected.props.background ?? "#f4f5fa")}</code></div></>}
+          {["text","button"].includes(selected.type) && <><label className="property-label">Font size <b>{Number(selected.props.fontSize ?? 14)} px</b></label><input className="property-range" type="range" min="10" max="36" value={Number(selected.props.fontSize ?? 14)} onChange={e => updateProp("fontSize", Number(e.target.value))}/></>}
+          {selected.type !== "spacer" && <><label className="property-label">Padding <b>{Number(selected.props.padding ?? 0)} px</b></label><input className="property-range" type="range" min="0" max="32" value={Number(selected.props.padding ?? 0)} onChange={e => updateProp("padding", Number(e.target.value))}/><label className="property-label">Corner radius <b>{Number(selected.props.radius ?? 0)} px</b></label><input className="property-range" type="range" min="0" max="28" value={Number(selected.props.radius ?? 0)} onChange={e => updateProp("radius", Number(e.target.value))}/></>}
+          {(selected.type === "image" || selected.type === "spacer") && <><label className="property-label">Height <b>{Number(selected.props.height ?? 24)} px</b></label><input className="property-range" type="range" min="8" max="240" value={Number(selected.props.height ?? 24)} onChange={e => updateProp("height", Number(e.target.value))}/></>}
+          {selected.type === "text" && <><label className="property-label">Alignment</label><div className="alignment-options">{(["start","center","end"] as const).map(value => <button key={value} className={selected.props.align === value ? "chosen" : ""} onClick={() => updateProp("align", value)}>{value === "start" ? "Left" : value === "center" ? "Center" : "Right"}</button>)}</div></>}
+          <div className="property-divider"/>
+          <div className="element-actions"><button onClick={() => move(-1)} disabled={components[0]?.id === selected.id} aria-label="Move up"><ArrowUp size={15}/></button><button onClick={() => move(1)} disabled={components[components.length - 1]?.id === selected.id} aria-label="Move down"><ArrowDown size={15}/></button><button className="delete-element" onClick={() => { updateComponents(components.filter(c => c.id !== selected.id)); setSelectedId(null); }}><Trash2 size={14}/> Remove</button></div>
+        </div>}
+      </aside>
+    </div>
+    {notice && <div className="editor-toast"><Check size={15}/>{notice}<button onClick={() => setNotice("")}>×</button></div>}
+  </main>;
+}
