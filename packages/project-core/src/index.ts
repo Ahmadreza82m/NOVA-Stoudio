@@ -38,15 +38,19 @@ export function validateProject(value: unknown): string[] {
   if (!isRecord(app)) errors.push("Application settings are missing.");
   else {
     if (typeof app.packageName !== "string" || !/^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/.test(app.packageName)) errors.push("Application ID must be a valid dotted Android package name.");
-    if (typeof app.versionName !== "string" || !/^\d+\.\d+\.\d+/.test(app.versionName)) errors.push("Version name must use a numeric version such as 1.0.0.");
+    if (typeof app.versionName !== "string" || !/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(app.versionName)) errors.push("Version name must use a valid numeric version such as 1.0.0.");
     if (!Number.isInteger(app.versionCode) || Number(app.versionCode) < 1) errors.push("Version code must be a positive integer.");
     if (!Number.isInteger(app.minSdk) || !Number.isInteger(app.targetSdk) || Number(app.minSdk) < 21 || Number(app.targetSdk) < Number(app.minSdk)) errors.push("Android SDK range is invalid.");
   }
   if (!Array.isArray(value.pages) || value.pages.length === 0 || value.pages.length > 200) errors.push("A project must contain between 1 and 200 pages.");
   else {
     const pageIds = new Set<string>(); const routes = new Set<string>(); const componentIds = new Set<string>();
-    const validateComponents = (items: unknown[], pageLabel: string, parentLabel = "root") => {
+    let componentCount = 0;
+    const validateComponents = (items: unknown[], pageLabel: string, parentLabel = "root", depth = 0) => {
+      if (depth > 64) { errors.push(`${pageLabel} component nesting exceeds 64 levels.`); return; }
       items.forEach((component, componentIndex) => {
+        componentCount += 1;
+        if (componentCount > 5000) { if (componentCount === 5001) errors.push("A project cannot contain more than 5000 components."); return; }
         const label = `${pageLabel}, ${parentLabel}, component ${componentIndex + 1}`;
         if (!isRecord(component)) { errors.push(`${label} is invalid.`); return; }
         if (!validId(component.id)) errors.push(`${label} has no ID.`);
