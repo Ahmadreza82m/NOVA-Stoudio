@@ -47,3 +47,8 @@
 .layer-empty{padding:13px 5px;color:#9ba2b0;font-size:10px;text-align:center}
 @media(max-width:1050px){.layer-panel{margin-top:14px}.layer-tree{max-height:220px}}
 @media(max-width:650px){.layer-panel{margin-top:14px}.layer-tree{max-height:190px}.layer-name{font-size:10px}}
+
+
+/* Additional inspector controls */
+.inspector-fields .property-input{min-width:0}.inspector-fields .color-control{min-width:0}.inspector-fields .color-control code{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:650px){.inspector-fields .property-input,.inspector-fields .color-control{grid-column:1/-1}}
