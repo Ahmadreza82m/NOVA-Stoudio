@@ -25,7 +25,7 @@ NOVA Studio is a mobile-first authoring environment for creating native Android 
 - Duplicate selected components, including nested subtrees, with fresh IDs and insertion beside the original element.
 - Guard component duplication against the project-wide 5000-component limit.
 - Reorder elements using drag-and-drop where browser drag events are supported; inspector move controls also support touch-first use.
-- Manage multiple pages: add, select, rename and delete, while preserving at least one page.
+- Manage multiple pages: add, select, rename and delete, while preserving at least one page. Configure each screen's background color, content padding and vertical scrolling.
 - Enforce the project limits in the editor: 200 pages, 5000 components and 64 nesting levels, rather than waiting for save-time validation.
 - Adjust preview zoom.
 - Undo and redo up to 100 project snapshots, with Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z shortcuts.
@@ -33,9 +33,9 @@ NOVA Studio is a mobile-first authoring environment for creating native Android 
 
 ## Important limitations
 
-- The phone preview is a browser-rendered approximation, not an Android emulator or pixel-identical Compose renderer.
+- The phone preview is a browser-rendered approximation, not an Android emulator or pixel-identical Compose renderer. Page-level background, content padding and scrolling settings are stored in the project model for later native code generation.
 - Drag-and-drop depends on browser support; touch users can reorder siblings with the inspector controls.
-- Component styling and layout options are still a limited first slice. Responsive constraints, advanced layout systems, asset management, font-family selection, component variants and full navigation behavior are not complete.
+- Component styling and layout options are still a limited first slice. Responsive constraints, advanced layout systems, full asset-library workflows, font-family selection, component variants and full navigation behavior are not complete.
 - Component edits are applied against the latest project revision to reduce stale-state overwrites during rapid interactions. Undo/redo history snapshots the latest project state, and saves capture a stable revision so edits made during an in-flight save remain marked unsaved. These flows and IndexedDB persistence are implemented in code but have not yet been verified through browser runtime tests.
 - No Kotlin/Jetpack Compose code generator, logic editor, data/backend studio, device testing pipeline or APK/AAB build pipeline exists yet.
 
