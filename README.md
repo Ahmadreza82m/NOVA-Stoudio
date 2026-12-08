@@ -15,7 +15,9 @@ NOVA Studio is a mobile-first authoring environment for creating native Android 
 ### Visual Design Studio — first implementation slice
 - Open a saved project in a phone-oriented visual editor.
 - Add Text, Button, Card, Column, Row, Image and Spacer components.
-- Edit available content, colors, backgrounds, font size and weight, line height, letter spacing, italic/underline/strike styling, padding, radius, width, height and text alignment.
+- Edit available content, colors, backgrounds, font size and weight, line height, letter spacing, italic/underline/strike styling, padding, radius, width, height, border width/color, opacity, shadow presets, accessibility labels and text alignment.
+- Selecting a nested component automatically expands its collapsed ancestors in the layer hierarchy, keeping the active selection visible.
+- Preview elements expose their configured accessibility label through the browser's accessible name.
 - Configure container child spacing, child alignment and content distribution with a live preview; row children honor explicit width settings while default-width children share available space.
 - Compose deeply nested Card/Column/Row layouts; add text, buttons, containers, images and spacers inside any supported container.
 - Recursively render, select, edit, reorder and remove nested elements. A collapsible hierarchy panel exposes nested layers and supports direct selection from the layer tree.
