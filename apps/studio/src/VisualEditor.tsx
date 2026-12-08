@@ -424,6 +424,8 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
   }
   async function uploadImage(file?: File) {
     if (!file || !selected || selected.type !== "image") return;
+    if (projectRef.current.resources.length >= 1000) { setNotice("This project has reached the 1000-resource limit. Remove an unused image before adding another."); return; }
+    if (file.size <= 0) { setNotice("The selected image file is empty."); return; }
     if (!["image/png","image/jpeg","image/webp","image/gif","image/avif"].includes(file.type)) { setNotice("Choose a PNG, JPEG, WebP, GIF or AVIF image."); return; }
     if (file.size > 15 * 1024 * 1024) { setNotice("Images must be 15 MB or smaller."); return; }
     const targetId = selected.id;
