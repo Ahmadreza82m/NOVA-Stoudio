@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowDownToLine, ArrowUpFromLine, Blocks, Check, ChevronRight, Code2, FolderKanban, Layers3, MoreHorizontal, Plus, Search, Settings2, Sparkles, Trash2, Workflow, X } from "lucide-react";
-import { createEmptyProject, parseProjectFile, serializeProject, type NovaProject } from "@nova/project-core";
-import { projectRepository } from "./lib/projectRepository";
+import { createEmptyProject, parseProjectBundle, serializeProjectBundle, type NovaProject, type NovaComponent } from "@nova/project-core";
+import { assetRepository, projectRepository } from "./lib/projectRepository";
 import VisualEditor from "./VisualEditor";
 
 type Notice = { kind: "success" | "error"; text: string };
@@ -34,19 +34,75 @@ function App() {
     await projectRepository.save({...project,name:next.trim(),updatedAt:new Date().toISOString()});
     await refresh(); setMenuId(null);
   }
-  function exportProject(project: NovaProject) {
-    const blob = new Blob([serializeProject(project)],{type:"application/json"});
-    const url = URL.createObjectURL(blob); const a = document.createElement("a");
-    a.href=url; a.download=`${project.name.toLowerCase().replace(/[^a-z0-9]+/g,"-") || "nova-project"}.nova.json`; a.click(); URL.revokeObjectURL(url); setMenuId(null);
+  function blobToBase64(blob: Blob): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = String(reader.result ?? "");
+        const comma = result.indexOf(",");
+        if (comma < 0) reject(new Error("Could not encode an image asset."));
+        else resolve(result.slice(comma + 1));
+      };
+      reader.onerror = () => reject(reader.error ?? new Error("Could not read an image asset."));
+      reader.readAsDataURL(blob);
+    });
+  }
+  function base64ToBlob(data: string, mimeType: string): Blob {
+    const binary = atob(data);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+    return new Blob([bytes], { type: mimeType });
+  }
+  async function exportProject(project: NovaProject) {
+    try {
+      const assets = [];
+      for (const resource of project.resources.filter(item => item.kind === "image")) {
+        const blob = await assetRepository.get(resource.id);
+        if (!blob) throw new Error(`Image “${resource.name}” is missing from local storage. Re-add it before exporting.`);
+        assets.push({ id: resource.id, mimeType: blob.type || "image/png", dataBase64: await blobToBase64(blob) });
+      }
+      const blob = new Blob([serializeProjectBundle(project, assets)],{type:"application/json"});
+      const url = URL.createObjectURL(blob); const a = document.createElement("a");
+      a.href=url; a.download=`${project.name.toLowerCase().replace(/[^a-z0-9]+/g,"-") || "nova-project"}.nova.json`;
+      document.body.appendChild(a); a.click(); a.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setMenuId(null); setNotice({kind:"success",text:"Project exported with its image assets."});
+    } catch (e) { setNotice({kind:"error",text:e instanceof Error ? e.message : "Project export failed."}); }
   }
   async function importProject(file?: File) {
     if (!file) return;
+    const storedIds: string[] = [];
     try {
-      const project = parseProjectFile(await file.text());
-      const imported = {...project,id:crypto.randomUUID(),updatedAt:new Date().toISOString()};
-      await projectRepository.save(imported); await refresh();
-      setNotice({kind:"success",text:"Project imported successfully."});
-    } catch (e) { setNotice({kind:"error",text:e instanceof Error ? e.message : "Import failed."}); }
+      if (file.size > 100 * 1024 * 1024) throw new Error("Project files must be 100 MB or smaller.");
+      const bundle = parseProjectBundle(await file.text());
+      const idMap = new Map<string, string>();
+      for (const asset of bundle.assets) idMap.set(asset.id, crypto.randomUUID());
+      const importedResources = bundle.project.resources.map(resource => resource.kind === "image" && idMap.has(resource.id)
+        ? { ...resource, id: idMap.get(resource.id)!, path: `indexeddb://assets/${idMap.get(resource.id)}` }
+        : resource);
+      const remapComponents = (items: NovaComponent[]): NovaComponent[] => items.map(item => ({
+        ...item,
+        props: { ...item.props, ...(typeof item.props.assetId === "string" && idMap.has(item.props.assetId) ? { assetId: idMap.get(item.props.assetId) } : {}) },
+        ...(item.children ? { children: remapComponents(item.children) } : {})
+      }));
+      const imported: NovaProject = {
+        ...bundle.project,
+        id: crypto.randomUUID(),
+        resources: importedResources,
+        pages: bundle.project.pages.map(page => ({ ...page, components: remapComponents(page.components) })),
+        updatedAt: new Date().toISOString()
+      };
+      for (const asset of bundle.assets) {
+        const newId = idMap.get(asset.id)!;
+        await assetRepository.save(newId, base64ToBlob(asset.dataBase64, asset.mimeType));
+        storedIds.push(newId);
+      }
+      await projectRepository.save(imported);
+      await refresh();
+      setNotice({kind:"success",text:bundle.assets.length ? `Project imported with ${bundle.assets.length} image asset(s).` : "Project imported successfully."});
+    } catch (e) {
+      await Promise.all(storedIds.map(id => assetRepository.remove(id).catch(() => undefined)));
+      setNotice({kind:"error",text:e instanceof Error ? e.message : "Import failed."});
+    }
     if (importRef.current) importRef.current.value="";
   }
   const visible = projects.filter(p => p.name.toLowerCase().includes(query.toLowerCase()));
