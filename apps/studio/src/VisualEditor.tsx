@@ -47,16 +47,37 @@ function PreviewComponent({ component, selected, onSelect }: { component: NovaCo
 }
 export default function VisualEditor({ project: initialProject, onBack }: Props) {
   const [project, setProject] = useState(initialProject);
+  const [activePageId, setActivePageId] = useState(initialProject.pages[0]?.id ?? "");
   const [selectedId, setSelectedId] = useState<string | null>(initialProject.pages[0]?.components[0]?.id ?? null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(true);
   const [notice, setNotice] = useState("");
-  const page = project.pages[0];
+  const page = project.pages.find(item => item.id === activePageId) ?? project.pages[0];
   const components = page?.components ?? [];
   const selected = useMemo(() => components.find(c => c.id === selectedId) ?? null, [components, selectedId]);
   function updateComponents(next: NovaComponent[]) {
-    setProject(current => ({ ...current, pages: current.pages.map((p, i) => i === 0 ? { ...p, components: next } : p), updatedAt: new Date().toISOString() }));
+    setProject(current => ({ ...current, pages: current.pages.map(p => p.id === page?.id ? { ...p, components: next } : p), updatedAt: new Date().toISOString() }));
     setSaved(false);
+  }
+  function addPage() {
+    const index = project.pages.length + 1;
+    const nextPage = { id: uid(), name: `Page ${index}`, route: `/page-${index}`, components: [] as NovaComponent[] };
+    setProject(current => ({ ...current, pages: [...current.pages, nextPage], updatedAt: new Date().toISOString() }));
+    setActivePageId(nextPage.id); setSelectedId(null); setSaved(false);
+  }
+  function renamePage() {
+    if (!page) return;
+    const nextName = window.prompt("Page name", page.name);
+    if (!nextName?.trim()) return;
+    setProject(current => ({ ...current, pages: current.pages.map(item => item.id === page.id ? { ...item, name: nextName.trim() } : item), updatedAt: new Date().toISOString() }));
+    setSaved(false);
+  }
+  function removePage() {
+    if (!page || project.pages.length <= 1) return;
+    if (!window.confirm(`Delete page “${page.name}”?`)) return;
+    const remaining = project.pages.filter(item => item.id !== page.id);
+    setProject(current => ({ ...current, pages: remaining, updatedAt: new Date().toISOString() }));
+    setActivePageId(remaining[0].id); setSelectedId(null); setSaved(false);
   }
   function add(type: ComponentKind) {
     const item = makeComponent(type);
@@ -87,7 +108,8 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
       <div className="editor-project-title"><span className="editor-brand">NOVA <b>STUDIO</b></span><i/> <strong>{project.name}</strong></div>
       <div className="editor-actions"><span className={saved ? "save-state" : "save-state unsaved"}>{saved ? <Check size={13}/> : <span className="unsaved-dot"/>}{saved ? "Saved" : "Unsaved"}</span><button className="editor-save" onClick={() => void save()} disabled={saving}><Save size={15}/>{saving ? "Saving…" : "Save"}</button></div>
     </header>
-    <div className="editor-heading"><div><span className="editor-kicker">VISUAL DESIGN STUDIO / PAGE 01</span><h1>{page?.name ?? "New page"}</h1><p>Build your screen by adding elements, then select any element to edit its properties.</p></div><div className="device-chip"><Smartphone size={15}/> Android phone <span>·</span> Live preview</div></div>
+    <div className="editor-heading"><div><span className="editor-kicker">VISUAL DESIGN STUDIO / {String(project.pages.findIndex(item => item.id === page?.id) + 1).padStart(2, "0")}</span><h1>{page?.name ?? "New page"}</h1><p>Build your screen by adding elements, then select any element to edit its properties.</p></div><div className="device-chip"><Smartphone size={15}/> Android phone <span>·</span> Live preview</div></div>
+    <div className="page-strip"><div className="page-strip-label"><span className="editor-kicker">SCREENS</span><b>{project.pages.length} pages</b></div><div className="page-tabs">{project.pages.map((item, index) => <button key={item.id} className={item.id === page?.id ? "page-tab active" : "page-tab"} onClick={() => { setActivePageId(item.id); setSelectedId(null); }}><span>{String(index + 1).padStart(2, "0")}</span>{item.name}</button>)}<button className="add-page-button" onClick={addPage}><Plus size={14}/> Add page</button></div><div className="page-actions"><button onClick={renamePage} disabled={!page}>Rename</button><button onClick={removePage} disabled={project.pages.length <= 1}>Delete</button></div></div>
     <div className="editor-layout">
       <section className="editor-library">
         <div className="panel-heading"><div><span className="editor-kicker">BUILD</span><h2>Components</h2></div><span className="component-count">{components.length} added</span></div>
@@ -96,7 +118,7 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
       </section>
       <section className="editor-canvas-panel">
         <div className="canvas-toolbar"><div><span className="editor-kicker">CANVAS</span><b>Screen preview</b></div><span className="canvas-scale"><Eye size={14}/> 100%</span></div>
-        <div className="canvas-stage"><div className="phone-frame"><div className="phone-camera"/><div className="phone-screen"><div className="preview-status"><span>9:41</span><span>•••　▰</span></div><div className="preview-appbar"><span>{project.name}</span><span>⋯</span></div><div className="preview-content">{components.length === 0 ? <div className="canvas-empty"><span><MousePointer2 size={21}/></span><b>Your screen starts here</b><small>Add a component from the left panel to begin designing.</small></div> : components.map(component => <PreviewComponent key={component.id} component={component} selected={component.id === selectedId} onSelect={() => setSelectedId(component.id)}/>)}</div><div className="preview-nav"><i/><i/><i/></div></div></div></div>
+        <div className="canvas-stage"><div className="phone-frame"><div className="phone-camera"/><div className="phone-screen"><div className="preview-status"><span>9:41</span><span>•••　▰</span></div><div className="preview-appbar"><span>{page?.name ?? project.name}</span><span>⋯</span></div><div className="preview-content">{components.length === 0 ? <div className="canvas-empty"><span><MousePointer2 size={21}/></span><b>Your screen starts here</b><small>Add a component from the left panel to begin designing.</small></div> : components.map(component => <PreviewComponent key={component.id} component={component} selected={component.id === selectedId} onSelect={() => setSelectedId(component.id)}/>)}</div><div className="preview-nav"><i/><i/><i/></div></div></div></div>
         <div className="canvas-footer"><span><span className="canvas-dot"/> Preview updates as you edit</span><span>{components.length} elements</span></div>
       </section>
       <aside className="editor-inspector">
