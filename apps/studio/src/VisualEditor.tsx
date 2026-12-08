@@ -30,6 +30,14 @@ function getSiblingPosition(items: NovaComponent[], id: string | null): { index:
 function countNested(items: NovaComponent[]): number {
   return items.reduce((total, item) => total + 1 + countNested(item.children ?? []), 0);
 }
+function getNodeDepth(items: NovaComponent[], id: string, depth = 0): number | null {
+  for (const item of items) {
+    if (item.id === id) return depth;
+    const nested = getNodeDepth(item.children ?? [], id, depth + 1);
+    if (nested !== null) return nested;
+  }
+  return null;
+}
 function findNested(items: NovaComponent[], id: string | null): NovaComponent | null {
   if (!id) return null;
   for (const item of items) {
@@ -214,6 +222,7 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
     return () => window.removeEventListener("keydown", handleHistoryShortcut);
   }, [project, activePageId]);
   function addPage() {
+    if (project.pages.length >= 200) { setNotice("This project has reached the 200-page limit."); return; }
     const index = project.pages.length + 1;
     let routeIndex = index;
     while (project.pages.some(item => item.route === `/page-${routeIndex}`)) routeIndex += 1;
@@ -235,6 +244,12 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
     setActivePageId(remaining[0].id); setSelectedId(null); setSaved(false);
   }
   function add(type: ComponentKind, parentId?: string) {
+    const projectElementCount = project.pages.reduce((total, item) => total + countNested(item.components), 0);
+    if (projectElementCount >= 5000) { setNotice("This project has reached the 5000-element limit."); return; }
+    if (parentId) {
+      const parentDepth = getNodeDepth(components, parentId);
+      if (parentDepth === null || parentDepth >= 64) { setNotice("The maximum component nesting depth is 64 levels."); return; }
+    }
     const item = makeComponent(type);
     if (parentId) updateComponents(updateNested(components, parentId, parent => ({ ...parent, children: [...(parent.children ?? []), item] })));
     else updateComponents([...components, item]);
