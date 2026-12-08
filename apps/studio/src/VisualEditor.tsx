@@ -141,6 +141,7 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
     pastRef.current = pastRef.current.slice(0, -1);
     futureRef.current = [project, ...futureRef.current].slice(0, 100);
     setProject(previous);
+    if (!previous.pages.some(item => item.id === activePageId)) setActivePageId(previous.pages[0]?.id ?? "");
     setSaved(false);
     setSelectedId(null);
   }
@@ -150,6 +151,7 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
     futureRef.current = futureRef.current.slice(1);
     pastRef.current = [...pastRef.current, project].slice(-100);
     setProject(next);
+    if (!next.pages.some(item => item.id === activePageId)) setActivePageId(next.pages[0]?.id ?? "");
     setSaved(false);
     setSelectedId(null);
   }
