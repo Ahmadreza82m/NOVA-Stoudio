@@ -71,6 +71,7 @@ function App() {
   async function importProject(file?: File) {
     if (!file) return;
     const storedIds: string[] = [];
+    let projectPersisted = false;
     try {
       if (file.size > 100 * 1024 * 1024) throw new Error("Project files must be 100 MB or smaller.");
       const bundle = parseProjectBundle(await file.text());
@@ -97,10 +98,11 @@ function App() {
         storedIds.push(newId);
       }
       await projectRepository.save(imported);
+      projectPersisted = true;
       await refresh();
       setNotice({kind:"success",text:bundle.assets.length ? `Project imported with ${bundle.assets.length} image asset(s).` : "Project imported successfully."});
     } catch (e) {
-      await Promise.all(storedIds.map(id => assetRepository.remove(id).catch(() => undefined)));
+      if (!projectPersisted) await Promise.all(storedIds.map(id => assetRepository.remove(id).catch(() => undefined)));
       setNotice({kind:"error",text:e instanceof Error ? e.message : "Import failed."});
     }
     if (importRef.current) importRef.current.value="";
