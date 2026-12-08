@@ -16,6 +16,27 @@ const library: { type: ComponentKind; label: string; icon: typeof Type; hint: st
   { type: "spacer", label: "Spacer", icon: ChevronDown, hint: "Flexible empty space" }
 ];
 const uid = () => globalThis.crypto?.randomUUID?.() ?? `component-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+const isContainer = (item: NovaComponent) => ["card", "column", "row"].includes(item.type);
+function findNested(items: NovaComponent[], id: string | null): NovaComponent | null {
+  if (!id) return null;
+  for (const item of items) {
+    if (item.id === id) return item;
+    const found = findNested(item.children ?? [], id);
+    if (found) return found;
+  }
+  return null;
+}
+function updateNested(items: NovaComponent[], id: string, change: (item: NovaComponent) => NovaComponent): NovaComponent[] {
+  return items.map(item => item.id === id ? change(item) : item.children ? { ...item, children: updateNested(item.children, id, change) } : item);
+}
+function deleteNested(items: NovaComponent[], id: string): NovaComponent[] {
+  return items.filter(item => item.id !== id).map(item => item.children ? { ...item, children: deleteNested(item.children, id) } : item);
+}
+function moveNested(items: NovaComponent[], id: string, delta: number): NovaComponent[] {
+  const index = items.findIndex(item => item.id === id);
+  if (index >= 0) { const target = index + delta; if (target < 0 || target >= items.length) return items; const next = [...items]; [next[index], next[target]] = [next[target], next[index]]; return next; }
+  return items.map(item => item.children ? { ...item, children: moveNested(item.children, id, delta) } : item);
+}
 function makeComponent(type: ComponentKind): NovaComponent {
   const defaults: Record<ComponentKind, Record<string, unknown>> = {
     text: { text: "Your headline", color: "#20283b", fontSize: 22, weight: "700", align: "start" },
@@ -26,7 +47,7 @@ function makeComponent(type: ComponentKind): NovaComponent {
     image: { text: "Image placeholder", color: "#78839a", background: "#edf0f7", height: 128, radius: 14 },
     spacer: { height: 24 }
   };
-  return { id: uid(), type, props: defaults[type] };
+  return { id: uid(), type, props: defaults[type], ...( ["card", "column", "row"].includes(type) ? { children: [] } : {}) };
 }
 function PreviewComponent({ component, selected, onSelect }: { component: NovaComponent; selected: boolean; onSelect: () => void }) {
   const p = component.props;
@@ -55,7 +76,7 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
   const [zoom, setZoom] = useState(100);
   const page = project.pages.find(item => item.id === activePageId) ?? project.pages[0];
   const components = page?.components ?? [];
-  const selected = useMemo(() => components.find(c => c.id === selectedId) ?? null, [components, selectedId]);
+  const selected = useMemo(() => findNested(components, selectedId), [components, selectedId]);
   function updateComponents(next: NovaComponent[]) {
     setProject(current => ({ ...current, pages: current.pages.map(p => p.id === page?.id ? { ...p, components: next } : p), updatedAt: new Date().toISOString() }));
     setSaved(false);
@@ -82,22 +103,19 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
     setProject(current => ({ ...current, pages: remaining, updatedAt: new Date().toISOString() }));
     setActivePageId(remaining[0].id); setSelectedId(null); setSaved(false);
   }
-  function add(type: ComponentKind) {
+  function add(type: ComponentKind, parentId?: string) {
     const item = makeComponent(type);
-    updateComponents([...components, item]);
+    if (parentId) updateComponents(updateNested(components, parentId, parent => ({ ...parent, children: [...(parent.children ?? []), item] })));
+    else updateComponents([...components, item]);
     setSelectedId(item.id);
   }
   function updateProp(key: string, value: unknown) {
-    if (!selected) return;
-    updateComponents(components.map(c => c.id === selected.id ? { ...c, props: { ...c.props, [key]: value } } : c));
+    if (!selectedId) return;
+    updateComponents(updateNested(components, selectedId, item => ({ ...item, props: { ...item.props, [key]: value } })));
   }
   function move(direction: -1 | 1) {
-    if (!selected) return;
-    const index = components.findIndex(c => c.id === selected.id);
-    const target = index + direction;
-    if (target < 0 || target >= components.length) return;
-    const next = [...components]; [next[index], next[target]] = [next[target], next[index]];
-    updateComponents(next);
+    if (!selectedId) return;
+    updateComponents(moveNested(components, selectedId, direction));
   }
   async function save(): Promise<boolean> {
     setSaving(true); setNotice("");
@@ -140,8 +158,9 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
           {selected.type !== "spacer" && <><label className="property-label">Padding <b>{Number(selected.props.padding ?? 0)} px</b></label><input className="property-range" type="range" min="0" max="32" value={Number(selected.props.padding ?? 0)} onChange={e => updateProp("padding", Number(e.target.value))}/><label className="property-label">Corner radius <b>{Number(selected.props.radius ?? 0)} px</b></label><input className="property-range" type="range" min="0" max="28" value={Number(selected.props.radius ?? 0)} onChange={e => updateProp("radius", Number(e.target.value))}/></>}
           {(selected.type === "image" || selected.type === "spacer") && <><label className="property-label">Height <b>{Number(selected.props.height ?? 24)} px</b></label><input className="property-range" type="range" min="8" max="240" value={Number(selected.props.height ?? 24)} onChange={e => updateProp("height", Number(e.target.value))}/></>}
           {selected.type === "text" && <><label className="property-label">Alignment</label><div className="alignment-options">{(["start","center","end"] as const).map(value => <button key={value} className={selected.props.align === value ? "chosen" : ""} onClick={() => updateProp("align", value)}>{value === "start" ? "Left" : value === "center" ? "Center" : "Right"}</button>)}</div></>}
+          {isContainer(selected) && <><div className="property-divider"/><label className="property-label">Add inside this container</label><div className="nested-add-grid">{(["text","button","image","spacer"] as ComponentKind[]).map(type => <button key={type} onClick={() => add(type, selected.id)}>{type}</button>)}</div><label className="property-label">Nested elements: {selected.children?.length ?? 0}</label></>}
           <div className="property-divider"/>
-          <div className="element-actions"><button onClick={() => move(-1)} disabled={components[0]?.id === selected.id} aria-label="Move up"><ArrowUp size={15}/></button><button onClick={() => move(1)} disabled={components[components.length - 1]?.id === selected.id} aria-label="Move down"><ArrowDown size={15}/></button><button className="delete-element" onClick={() => { updateComponents(components.filter(c => c.id !== selected.id)); setSelectedId(null); }}><Trash2 size={14}/> Remove</button></div>
+          <div className="element-actions"><button onClick={() => move(-1)} disabled={components[0]?.id === selected.id} aria-label="Move up"><ArrowUp size={15}/></button><button onClick={() => move(1)} disabled={components[components.length - 1]?.id === selected.id} aria-label="Move down"><ArrowDown size={15}/></button><button className="delete-element" onClick={() => { updateComponents(deleteNested(components, selected.id)); setSelectedId(null); }}><Trash2 size={14}/> Remove</button></div>
         </div>}
       </aside>
     </div>
