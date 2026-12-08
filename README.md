@@ -18,7 +18,7 @@ NOVA Studio is a mobile-first authoring environment for creating native Android 
 - Edit available content, colors, backgrounds, font size and weight, line height, letter spacing, italic/underline/strike styling, padding, radius, fill/percent/fit width modes, height, border width/color, opacity, shadow presets, accessibility labels and text alignment.
 - Selecting a nested component automatically expands its collapsed ancestors in the layer hierarchy, keeping the active selection visible.
 - Preview elements expose their configured accessibility label through the browser's accessible name.
-- Image components can import PNG/JPEG/WebP/GIF/AVIF files up to 15 MB into a dedicated IndexedDB asset store and render them in the canvas preview; replacing or detaching assets updates local project references. Detaching an image keeps the original in the project's asset library for reuse; saved images can be assigned to other image components and their fit mode can be set to cover, contain or fill. The asset library displays file size and usage counts, supports renaming, identifies missing local files, and blocks deletion while an image is referenced. Unused image blobs are retained until the editor closes so Undo can restore deleted assets, then cleaned from local storage on the dashboard.
+- Image components can import PNG/JPEG/WebP/GIF/AVIF files up to 15 MB into a dedicated IndexedDB asset store and render them in the canvas preview; replacing or detaching assets updates local project references. Detaching an image keeps the original in the project's asset library for reuse; saved images can be assigned to other image components and their fit mode can be set to cover, contain or fill. The asset library displays file size and usage counts, supports renaming, identifies missing local files, and blocks deletion while an image is referenced. Unused image blobs remain in the asset library so they can be reused or restored through Undo; users can explicitly delete unreferenced assets. Deleting a project cleans up its unshared local image blobs. Dashboard refresh deliberately does not sweep orphaned assets, avoiding cross-tab races with images whose project reference has not been saved yet.
 - Configure container child spacing, child alignment and content distribution with a live preview; row children honor explicit width settings while default-width children share available space.
 - Compose deeply nested Card/Column/Row layouts; add text, buttons, containers, images and spacers inside any supported container.
 - Recursively render, select, edit, reorder and remove nested elements. A collapsible hierarchy panel exposes nested layers and supports direct selection from the layer tree.
@@ -62,7 +62,7 @@ pnpm build
 
 The core suite covers project validation, versioned import/export, nested identity checks, image references, portable asset bundles and legacy bundle compatibility. These commands are available but have not yet been executed in a verified build environment.
 
-Projects remain in the browser's IndexedDB until exported. Clearing browser site data can remove local projects; export important work regularly.
+NaN
 
 ## Architecture
 
