@@ -39,3 +39,8 @@ The studio is currently a browser-based local workspace. Projects remain in the 
 - `docs/ARCHITECTURE.md`: product boundaries and engineering constraints.
 
 GitHub Actions and Android build workflows are intentionally deferred until the product implementation is complete.
+
+
+## Current implementation status
+
+The first Visual Design Studio slice is implemented: projects open in an editor, users can add and configure basic screen components, manage multiple pages, preview a phone-sized screen, and save changes to local IndexedDB storage. The editor currently provides a structured 2D preview, not a full Android renderer. Nested visual layout editing, drag-and-drop positioning, undo/redo, and native Kotlin generation remain planned. Build and runtime verification have not yet been completed.
