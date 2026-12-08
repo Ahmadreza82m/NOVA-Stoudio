@@ -102,9 +102,9 @@ function makeComponent(type: ComponentKind): NovaComponent {
   const defaults: Record<ComponentKind, Record<string, unknown>> = {
     text: { text: "Your headline", color: "#20283b", fontSize: 22, weight: "700", align: "start" },
     button: { text: "Get started", color: "#ffffff", background: "#35446d", fontSize: 14, padding: 14, radius: 12 },
-    card: { text: "Card content", color: "#293248", background: "#f4f5fa", padding: 18, radius: 16 },
-    column: { text: "Column container", color: "#526080", background: "#f7f8fc", padding: 14, radius: 12 },
-    row: { text: "Row container", color: "#526080", background: "#f7f8fc", padding: 14, radius: 12 },
+    card: { text: "Card content", color: "#293248", background: "#f4f5fa", padding: 18, radius: 16, gap: 8, childAlign: "stretch", justify: "start" },
+    column: { text: "Column container", color: "#526080", background: "#f7f8fc", padding: 14, radius: 12, gap: 8, childAlign: "stretch", justify: "start" },
+    row: { text: "Row container", color: "#526080", background: "#f7f8fc", padding: 14, radius: 12, gap: 8, childAlign: "stretch", justify: "start" },
     image: { text: "Image placeholder", color: "#78839a", background: "#edf0f7", height: 128, radius: 14 },
     spacer: { height: 24 }
   };
