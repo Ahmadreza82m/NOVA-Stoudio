@@ -16,7 +16,13 @@ function App() {
   const [menuId, setMenuId] = useState<string | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
 
-  async function refresh() { const items = await projectRepository.list(); setProjects(items); }
+  async function refresh() {
+    const items = await projectRepository.list();
+    setProjects(items);
+    const referencedAssets = new Set(items.flatMap(project => project.resources.filter(resource => resource.kind === "image").map(resource => resource.id)));
+    const storedAssets = await assetRepository.list().catch(() => []);
+    await Promise.all(storedAssets.filter(asset => !referencedAssets.has(asset.id)).map(asset => assetRepository.remove(asset.id).catch(() => undefined)));
+  }
   useEffect(() => { refresh().then(() => setReady(true)).catch(e => { setNotice({kind:"error",text:e.message}); setReady(true); }); }, []);
   async function createProject() {
     const project = createEmptyProject(name || "Untitled project");
