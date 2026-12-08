@@ -42,10 +42,10 @@ async function withAssetStore<T>(mode: IDBTransactionMode, action: (store: IDBOb
   return new Promise((resolve, reject) => {
     const tx = db.transaction(ASSET_STORE, mode);
     const request = action(tx.objectStore(ASSET_STORE));
-    let result: T;
+    let result: T | undefined;
     request.onsuccess = () => { result = request.result; };
     request.onerror = () => { reject(request.error ?? new Error("Asset storage operation failed.")); };
-    tx.oncomplete = () => { db.close(); resolve(result!); };
+    tx.oncomplete = () => { db.close(); resolve(result as T); };
     tx.onerror = () => { db.close(); reject(tx.error ?? new Error("Asset storage transaction failed.")); };
     tx.onabort = () => { db.close(); reject(tx.error ?? new Error("Asset storage transaction was aborted.")); };
   });
