@@ -1,25 +1,35 @@
 # NOVA Studio
 
-NOVA Studio is a mobile-first authoring environment for creating native Android applications. The studio itself is a web application; the intended generated deliverable is native Kotlin + Jetpack Compose, not a WebView wrapper.
+NOVA Studio is a mobile-first authoring environment for creating native Android applications. The studio is a web application/PWA; the intended generated deliverable is native Kotlin + Jetpack Compose, not a WebView wrapper.
 
 ## Current implementation
 
-### Implemented in the foundation
-- React + Vite studio shell with responsive dashboard layout.
+### Project workspace
 - Create projects with an initial Android page and baseline app configuration.
 - Persist project documents in browser IndexedDB on the current device.
-- List and search saved projects.
-- Rename and delete saved projects.
-- Export and import versioned `.nova.json` project files with validation.
+- List, search, rename and delete saved projects.
+- Import and export versioned `.nova.json` project files with validation.
 - Shared TypeScript project model with validation for metadata, Android package/version settings, page IDs/routes and resource records.
 
-### Not implemented yet
-- Visual screen editor and component palette.
-- Logic graph editor and runtime semantics.
-- Data/backend connectors.
-- Asset manager and design system editor.
-- Kotlin/Jetpack Compose generator and Android runtime template.
-- Preview, device testing and APK/AAB generation.
+### Visual Design Studio — first implementation slice
+- Open a saved project in a phone-oriented visual editor.
+- Add Text, Button, Card, Column, Row, Image and Spacer components.
+- Edit available content, colors, backgrounds, font size, padding, radius, height and text alignment.
+- Compose nested Card/Column/Row layouts and add child elements from the inspector.
+- Recursively render, select, edit, reorder and remove nested elements.
+- Reorder elements using drag-and-drop where browser drag events are supported; inspector move controls also support touch-first use.
+- Manage multiple pages: add, select, rename and delete, while preserving at least one page.
+- Adjust preview zoom.
+- Undo and redo up to 100 project snapshots, with Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z shortcuts.
+- Save edits to local IndexedDB and prompt a save attempt before leaving the editor.
+
+## Important limitations
+
+- The phone preview is a browser-rendered approximation, not an Android emulator or pixel-identical Compose renderer.
+- Drag-and-drop depends on browser support; touch users can reorder siblings with the inspector controls.
+- Component styling and layout options are still a limited first slice. Responsive constraints, advanced layout systems, assets, typography systems, component variants and full navigation behavior are not complete.
+- Undo/redo and persistence are implemented in code but have not yet been verified through browser runtime tests.
+- No Kotlin/Jetpack Compose code generator, logic editor, data/backend studio, device testing pipeline or APK/AAB build pipeline exists yet.
 
 ## Development
 
@@ -30,7 +40,7 @@ pnpm install
 pnpm dev
 ```
 
-The studio is currently a browser-based local workspace. Projects remain in the browser's IndexedDB until exported; clearing browser site data can remove local projects. Export important work regularly.
+Projects remain in the browser's IndexedDB until exported. Clearing browser site data can remove local projects; export important work regularly.
 
 ## Architecture
 
@@ -38,13 +48,4 @@ The studio is currently a browser-based local workspace. Projects remain in the 
 - `packages/project-core`: versioned project document model, validation and portable project-file serialization.
 - `docs/ARCHITECTURE.md`: product boundaries and engineering constraints.
 
-GitHub Actions and Android build workflows are intentionally deferred until the product implementation is complete.
-
-
-## Current implementation status
-
-The first Visual Design Studio slice is implemented: projects open in an editor, users can add and configure basic screen components, manage multiple pages, preview a phone-sized screen, and save changes to local IndexedDB storage. The editor currently provides a structured 2D preview, not a full Android renderer. Nested visual layout editing, drag-and-drop positioning, undo/redo, and native Kotlin generation remain planned. Build and runtime verification have not yet been completed.
-
-The editor now includes an adjustable phone-preview zoom control and avoids generating duplicate page routes when pages have previously been removed. These changes are committed; automated build/runtime verification is still outstanding.
-
-The Visual Design Studio now supports a first nested-layout editing slice: Card, Column, and Row components initialize child collections; users can add text, button, image, and spacer children from the inspector; nested elements render recursively, can be selected and edited, reordered within their parent, and removed recursively. Nested layout behavior has not yet been build- or browser-tested.
+GitHub Actions and Android build workflows are intentionally deferred until product implementation is complete.
