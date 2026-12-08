@@ -287,6 +287,10 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
   const selected = useMemo(() => findNested(components, selectedId), [components, selectedId]);
   const selectedPosition = useMemo(() => getSiblingPosition(components, selectedId), [components, selectedId]);
   const totalElements = useMemo(() => countNested(components), [components]);
+  function updatePageSetting(key: "backgroundColor" | "contentPadding" | "scrollable", value: string | number | boolean) {
+    if (!page) return;
+    updateProject(current => ({ ...current, pages: current.pages.map(item => item.id === page.id ? { ...item, settings: { ...item.settings, [key]: value } } : item), updatedAt: new Date().toISOString() }));
+  }
   function updateComponents(change: NovaComponent[] | ((current: NovaComponent[]) => NovaComponent[])) {
     updateProject(current => {
       const currentPage = current.pages.find(item => item.id === activePageId);
@@ -447,12 +451,20 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
       </section>
       <section className="editor-canvas-panel">
         <div className="canvas-toolbar"><div><span className="editor-kicker">CANVAS</span><b>Screen preview</b></div><div className="canvas-zoom"><Eye size={14}/><input aria-label="Preview zoom" type="range" min="65" max="125" step="5" value={zoom} onChange={e => setZoom(Number(e.target.value))}/><span>{zoom}%</span></div></div>
-        <div className="canvas-stage"><div className="phone-frame" style={{ transform: `scale(${zoom / 100})`, transformOrigin: "top center", marginBottom: `${(zoom - 100) * 2.8}px` }}><div className="phone-camera"/><div className="phone-screen"><div className="preview-status"><span>9:41</span><span>•••　▰</span></div><div className="preview-appbar"><span>{page?.name ?? project.name}</span><span>⋯</span></div><div className="preview-content">{components.length === 0 ? <div className="canvas-empty"><span><MousePointer2 size={21}/></span><b>Your screen starts here</b><small>Add a component from the left panel to begin designing.</small></div> : components.map(component => <PreviewComponent key={component.id} component={component} selectedId={selectedId} onSelect={selectComponent} onMove={handleDropBefore} onDragStart={setDraggedId} onDragEnd={() => setDraggedId(null)} draggedId={draggedId} assets={assetUrls}/>)}</div><div className="preview-nav"><i/><i/><i/></div></div></div></div>
+        <div className="canvas-stage"><div className="phone-frame" style={{ transform: `scale(${zoom / 100})`, transformOrigin: "top center", marginBottom: `${(zoom - 100) * 2.8}px` }}><div className="phone-camera"/><div className="phone-screen" style={{ backgroundColor: page?.settings?.backgroundColor ?? "#ffffff" }}><div className="preview-status"><span>9:41</span><span>•••　▰</span></div><div className="preview-appbar"><span>{page?.name ?? project.name}</span><span>⋯</span></div><div className="preview-content" style={{ padding: page?.settings?.contentPadding ?? 14, overflowY: page?.settings?.scrollable === false ? "hidden" : "auto" }}>{components.length === 0 ? <div className="canvas-empty"><span><MousePointer2 size={21}/></span><b>Your screen starts here</b><small>Add a component from the left panel to begin designing.</small></div> : components.map(component => <PreviewComponent key={component.id} component={component} selectedId={selectedId} onSelect={selectComponent} onMove={handleDropBefore} onDragStart={setDraggedId} onDragEnd={() => setDraggedId(null)} draggedId={draggedId} assets={assetUrls}/>)}</div><div className="preview-nav"><i/><i/><i/></div></div></div></div>
         <div className="canvas-footer"><span><span className="canvas-dot"/> Preview updates as you edit</span><span>{totalElements} elements</span></div>
       </section>
       <aside className="editor-inspector">
         <div className="panel-heading"><div><span className="editor-kicker">PROPERTIES</span><h2>{selected ? library.find(x => x.type === selected.type)?.label ?? selected.type : "Inspector"}</h2></div><span className="inspector-symbol"><LayoutGrid size={16}/></span></div>
-        {!selected ? <div className="inspector-empty"><MousePointer2 size={22}/><b>Select an element</b><span>Choose an element on the phone preview or add a new one to edit its properties.</span></div> : <div className="inspector-fields">
+        {!selected ? <div className="inspector-fields page-settings-fields">
+          <div className="inspector-empty page-inspector-intro"><Smartphone size={20}/><b>Screen settings</b><span>Configure the selected page's surface and content behavior.</span></div>
+          <label className="property-label">Screen background</label>
+          <div className="color-control"><input type="color" value={page?.settings?.backgroundColor ?? "#ffffff"} onChange={e => updatePageSetting("backgroundColor", e.target.value)}/><code>{page?.settings?.backgroundColor ?? "#ffffff"}</code></div>
+          <label className="property-label">Content padding <b>{page?.settings?.contentPadding ?? 14} px</b></label>
+          <input className="property-range" type="range" min="0" max="48" value={page?.settings?.contentPadding ?? 14} onChange={e => updatePageSetting("contentPadding", Number(e.target.value))}/>
+          <label className="property-label">Vertical scrolling</label>
+          <div className="alignment-options"><button className={page?.settings?.scrollable !== false ? "chosen" : ""} onClick={() => updatePageSetting("scrollable", true)}>Enabled</button><button className={page?.settings?.scrollable === false ? "chosen" : ""} onClick={() => updatePageSetting("scrollable", false)}>Disabled</button></div>
+        </div> : <div className="inspector-fields">
           <label className="property-label">Content</label>
           {selected.type !== "spacer" && <input className="property-input" value={String(selected.props.text ?? "")} onChange={e => updateProp("text", e.target.value)} placeholder="Element text"/>}
           <div className="property-divider"/>
