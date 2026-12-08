@@ -42,9 +42,10 @@ export function validateProject(value: unknown): string[] {
     if (!Number.isInteger(app.versionCode) || Number(app.versionCode) < 1) errors.push("Version code must be a positive integer.");
     if (!Number.isInteger(app.minSdk) || !Number.isInteger(app.targetSdk) || Number(app.minSdk) < 21 || Number(app.targetSdk) < Number(app.minSdk)) errors.push("Android SDK range is invalid.");
   }
+  const referencedAssetIds = new Set<string>();
   if (!Array.isArray(value.pages) || value.pages.length === 0 || value.pages.length > 200) errors.push("A project must contain between 1 and 200 pages.");
   else {
-    const pageIds = new Set<string>(); const routes = new Set<string>(); const componentIds = new Set<string>(); const referencedAssetIds = new Set<string>();
+    const pageIds = new Set<string>(); const routes = new Set<string>(); const componentIds = new Set<string>();
     let componentCount = 0;
     const validateComponents = (items: unknown[], pageLabel: string, parentLabel = "root", depth = 0) => {
       if (depth > 64) { errors.push(`${pageLabel} component nesting exceeds 64 levels.`); return; }
