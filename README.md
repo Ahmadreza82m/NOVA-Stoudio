@@ -19,6 +19,8 @@ NOVA Studio is a mobile-first authoring environment for creating native Android 
 - Configure container child spacing, child alignment and content distribution with a live preview.
 - Compose nested Card/Column/Row layouts and add child elements from the inspector.
 - Recursively render, select, edit, reorder and remove nested elements.
+- Duplicate selected components, including nested subtrees, with fresh IDs and insertion beside the original element.
+- Guard component duplication against the project-wide 5000-component limit.
 - Reorder elements using drag-and-drop where browser drag events are supported; inspector move controls also support touch-first use.
 - Manage multiple pages: add, select, rename and delete, while preserving at least one page.
 - Adjust preview zoom.
