@@ -52,3 +52,7 @@
 /* Additional inspector controls */
 .inspector-fields .property-input{min-width:0}.inspector-fields .color-control{min-width:0}.inspector-fields .color-control code{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:650px){.inspector-fields .property-input,.inspector-fields .color-control{grid-column:1/-1}}
+
+
+/* Responsive component width modes */
+.width-mode-options{grid-template-columns:repeat(3,minmax(0,1fr))}
