@@ -96,15 +96,19 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
     const next = [...components]; [next[index], next[target]] = [next[target], next[index]];
     updateComponents(next);
   }
-  async function save() {
+  async function save(): Promise<boolean> {
     setSaving(true); setNotice("");
-    try { await projectRepository.save({ ...project, updatedAt: new Date().toISOString() }); setSaved(true); setNotice("All changes saved on this device."); }
-    catch (error) { setNotice(error instanceof Error ? error.message : "Could not save this project."); }
+    try { await projectRepository.save({ ...project, updatedAt: new Date().toISOString() }); setSaved(true); setNotice("All changes saved on this device."); return true; }
+    catch (error) { setNotice(error instanceof Error ? error.message : "Could not save this project."); return false; }
     finally { setSaving(false); }
+  }
+  async function goBack() {
+    if (!saved && !(await save())) return;
+    onBack();
   }
   return <main className="editor-shell">
     <header className="editor-topbar">
-      <button className="editor-back" onClick={onBack} aria-label="Back to projects"><ArrowLeft size={18}/></button>
+      <button className="editor-back" onClick={() => void goBack()} aria-label="Back to projects"><ArrowLeft size={18}/></button>
       <div className="editor-project-title"><span className="editor-brand">NOVA <b>STUDIO</b></span><i/> <strong>{project.name}</strong></div>
       <div className="editor-actions"><span className={saved ? "save-state" : "save-state unsaved"}>{saved ? <Check size={13}/> : <span className="unsaved-dot"/>}{saved ? "Saved" : "Unsaved"}</span><button className="editor-save" onClick={() => void save()} disabled={saving}><Save size={15}/>{saving ? "Saving…" : "Save"}</button></div>
     </header>
