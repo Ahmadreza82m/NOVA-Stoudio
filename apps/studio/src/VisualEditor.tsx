@@ -37,6 +37,54 @@ function moveNested(items: NovaComponent[], id: string, delta: number): NovaComp
   if (index >= 0) { const target = index + delta; if (target < 0 || target >= items.length) return items; const next = [...items]; [next[index], next[target]] = [next[target], next[index]]; return next; }
   return items.map(item => item.children ? { ...item, children: moveNested(item.children, id, delta) } : item);
 }
+function containsNode(item: NovaComponent, id: string): boolean {
+  return item.id === id || (item.children ?? []).some(child => containsNode(child, id));
+}
+function extractNode(items: NovaComponent[], id: string): { items: NovaComponent[]; node: NovaComponent | null } {
+  const index = items.findIndex(item => item.id === id);
+  if (index >= 0) {
+    const next = [...items];
+    const [node] = next.splice(index, 1);
+    return { items: next, node };
+  }
+  for (let i = 0; i < items.length; i++) {
+    if (!items[i].children?.length) continue;
+    const result = extractNode(items[i].children ?? [], id);
+    if (result.node) {
+      const next = [...items];
+      next[i] = { ...next[i], children: result.items };
+      return { items: next, node: result.node };
+    }
+  }
+  return { items, node: null };
+}
+function insertBefore(items: NovaComponent[], targetId: string, node: NovaComponent): { items: NovaComponent[]; inserted: boolean } {
+  const index = items.findIndex(item => item.id === targetId);
+  if (index >= 0) {
+    const next = [...items];
+    next.splice(index, 0, node);
+    return { items: next, inserted: true };
+  }
+  for (let i = 0; i < items.length; i++) {
+    if (!items[i].children?.length) continue;
+    const result = insertBefore(items[i].children ?? [], targetId, node);
+    if (result.inserted) {
+      const next = [...items];
+      next[i] = { ...next[i], children: result.items };
+      return { items: next, inserted: true };
+    }
+  }
+  return { items, inserted: false };
+}
+function moveBefore(items: NovaComponent[], sourceId: string, targetId: string): NovaComponent[] {
+  if (sourceId === targetId) return items;
+  const source = findNested(items, sourceId);
+  if (!source || containsNode(source, targetId)) return items;
+  const extracted = extractNode(items, sourceId);
+  if (!extracted.node) return items;
+  const inserted = insertBefore(extracted.items, targetId, extracted.node);
+  return inserted.inserted ? inserted.items : items;
+}
 function makeComponent(type: ComponentKind): NovaComponent {
   const defaults: Record<ComponentKind, Record<string, unknown>> = {
     text: { text: "Your headline", color: "#20283b", fontSize: 22, weight: "700", align: "start" },
@@ -49,7 +97,7 @@ function makeComponent(type: ComponentKind): NovaComponent {
   };
   return { id: uid(), type, props: defaults[type], ...( ["card", "column", "row"].includes(type) ? { children: [] } : {}) };
 }
-function PreviewComponent({ component, selectedId, onSelect }: { component: NovaComponent; selectedId: string | null; onSelect: (id: string) => void }) {
+function PreviewComponent({ component, selectedId, onSelect, onMove, onDragStart, onDragEnd }: { component: NovaComponent; selectedId: string | null; onSelect: (id: string) => void; onMove: (sourceId: string, targetId: string) => void; onDragStart: (id: string) => void; onDragEnd: () => void }) {
   const p = component.props;
   const style: CSSProperties = {
     color: typeof p.color === "string" ? p.color : undefined,
@@ -62,11 +110,11 @@ function PreviewComponent({ component, selectedId, onSelect }: { component: Nova
     minHeight: typeof p.height === "number" ? p.height : undefined
   };
   const label = typeof p.text === "string" ? p.text : component.type;
-  return <div className="preview-node-wrap">
+  return <div className="preview-node-wrap" draggable onDragStart={event => { event.stopPropagation(); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", component.id); onDragStart(component.id); }} onDragEnd={onDragEnd} onDragOver={event => { event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = "move"; }} onDrop={event => { event.preventDefault(); event.stopPropagation(); const sourceId = event.dataTransfer.getData("text/plain"); if (sourceId) onMove(sourceId, component.id); onDragEnd(); }}>
     <button type="button" className={"preview-element " + component.type + (component.id === selectedId ? " is-selected" : "")} style={style} onClick={() => onSelect(component.id)}>
       {component.type === "image" ? <span className="image-placeholder"><Image size={24}/><small>{label}</small></span> : component.type === "spacer" ? <span className="spacer-hint">Spacer · {String(p.height ?? 24)} px</span> : label}
     </button>
-    {component.children?.length ? <div className={"nested-preview " + component.type}>{component.children.map(child => <PreviewComponent key={child.id} component={child} selectedId={selectedId} onSelect={onSelect}/>)}</div> : null}
+    {component.children?.length ? <div className={"nested-preview " + component.type}>{component.children.map(child => <PreviewComponent key={child.id} component={child} selectedId={selectedId} onSelect={onSelect} onMove={onMove} onDragStart={onDragStart} onDragEnd={onDragEnd}/>)}</div> : null}
     {isContainer(component) && !component.children?.length ? <div className="nested-empty">Empty container · add elements from properties</div> : null}
   </div>;
 }
@@ -78,6 +126,7 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
   const [saved, setSaved] = useState(true);
   const [notice, setNotice] = useState("");
   const [zoom, setZoom] = useState(100);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
   const page = project.pages.find(item => item.id === activePageId) ?? project.pages[0];
   const components = page?.components ?? [];
   const selected = useMemo(() => findNested(components, selectedId), [components, selectedId]);
@@ -113,6 +162,13 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
     else updateComponents([...components, item]);
     setSelectedId(item.id);
   }
+  function handleDropBefore(sourceId: string, targetId: string) {
+    if (sourceId === targetId) return;
+    const next = moveBefore(components, sourceId, targetId);
+    if (next !== components) updateComponents(next);
+    setSelectedId(sourceId);
+    setDraggedId(null);
+  }
   function updateProp(key: string, value: unknown) {
     if (!selectedId) return;
     updateComponents(updateNested(components, selectedId, item => ({ ...item, props: { ...item.props, [key]: value } })));
@@ -147,7 +203,7 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
       </section>
       <section className="editor-canvas-panel">
         <div className="canvas-toolbar"><div><span className="editor-kicker">CANVAS</span><b>Screen preview</b></div><div className="canvas-zoom"><Eye size={14}/><input aria-label="Preview zoom" type="range" min="65" max="125" step="5" value={zoom} onChange={e => setZoom(Number(e.target.value))}/><span>{zoom}%</span></div></div>
-        <div className="canvas-stage"><div className="phone-frame" style={{ transform: `scale(${zoom / 100})`, transformOrigin: "top center", marginBottom: `${(zoom - 100) * 2.8}px` }}><div className="phone-camera"/><div className="phone-screen"><div className="preview-status"><span>9:41</span><span>•••　▰</span></div><div className="preview-appbar"><span>{page?.name ?? project.name}</span><span>⋯</span></div><div className="preview-content">{components.length === 0 ? <div className="canvas-empty"><span><MousePointer2 size={21}/></span><b>Your screen starts here</b><small>Add a component from the left panel to begin designing.</small></div> : components.map(component => <PreviewComponent key={component.id} component={component} selectedId={selectedId} onSelect={setSelectedId}/>)}</div><div className="preview-nav"><i/><i/><i/></div></div></div></div>
+        <div className="canvas-stage"><div className="phone-frame" style={{ transform: `scale(${zoom / 100})`, transformOrigin: "top center", marginBottom: `${(zoom - 100) * 2.8}px` }}><div className="phone-camera"/><div className="phone-screen"><div className="preview-status"><span>9:41</span><span>•••　▰</span></div><div className="preview-appbar"><span>{page?.name ?? project.name}</span><span>⋯</span></div><div className="preview-content">{components.length === 0 ? <div className="canvas-empty"><span><MousePointer2 size={21}/></span><b>Your screen starts here</b><small>Add a component from the left panel to begin designing.</small></div> : components.map(component => <PreviewComponent key={component.id} component={component} selectedId={selectedId} onSelect={setSelectedId} onMove={handleDropBefore} onDragStart={setDraggedId} onDragEnd={() => setDraggedId(null)}/>)}</div><div className="preview-nav"><i/><i/><i/></div></div></div></div>
         <div className="canvas-footer"><span><span className="canvas-dot"/> Preview updates as you edit</span><span>{components.length} elements</span></div>
       </section>
       <aside className="editor-inspector">
