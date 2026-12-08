@@ -22,3 +22,7 @@
 .preview-node-wrap{cursor:grab;touch-action:pan-y}.preview-node-wrap:active{cursor:grabbing}.preview-node-wrap.node-selected{border-radius:8px}.preview-node-wrap[draggable="true"]{user-select:none}.preview-node-wrap[draggable="true"]:hover{outline:1px dashed #aab5df;outline-offset:3px}
 
 .preview-node-wrap.is-dragging{opacity:.42;outline:2px dashed #7888d8;outline-offset:3px}
+
+/* Undo and redo controls */
+.history-button{width:32px;height:32px;border:1px solid #e6e5e2;border-radius:9px;background:#fff;color:#687286;display:grid;place-items:center;cursor:pointer}.history-button:hover:not(:disabled){background:#f1f3fb;border-color:#d9def2;color:#596bb5}.history-button:disabled{opacity:.35;cursor:not-allowed}.editor-actions{gap:8px}
+@media(max-width:650px){.history-button{width:29px;height:29px}.editor-actions{gap:5px}}
