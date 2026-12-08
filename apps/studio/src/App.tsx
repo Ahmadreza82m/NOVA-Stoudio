@@ -110,7 +110,8 @@ function App() {
     if (importRef.current) importRef.current.value="";
   }
   const visible = projects.filter(p => p.name.toLowerCase().includes(query.toLowerCase()));
-  if (activeProject) return <VisualEditor project={activeProject} onBack={() => { setActiveProject(null); void refresh(); }} />;\n  return <main className="shell">
+  if (activeProject) return <VisualEditor project={activeProject} onBack={() => { setActiveProject(null); void refresh(); }} />;
+  return <main className="shell">
     <aside className="rail"><div className="brand-mark">N</div><button className="rail-button active" aria-label="Projects"><FolderKanban size={19}/></button><button className="rail-button" aria-label="Design studio"><Layers3 size={19}/></button><button className="rail-button" aria-label="Logic studio"><Workflow size={19}/></button><button className="rail-button" aria-label="Code"><Code2 size={19}/></button><div className="rail-spacer"/><button className="rail-button" aria-label="Settings"><Settings2 size={19}/></button><div className="avatar">AR</div></aside>
     <section className="workspace">
       <header className="topbar"><div className="wordmark">NOVA <span>STUDIO</span></div><div className="topbar-right"><span className="local-indicator"><i/> Saved locally</span><button className="icon-button" aria-label="Search projects" onClick={()=>document.getElementById("project-search")?.focus()}><Search size={18}/></button></div></header>
