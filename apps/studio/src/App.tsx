@@ -25,6 +25,10 @@ function App() {
   useEffect(() => { refresh().then(() => setReady(true)).catch(e => { setNotice({kind:"error",text:e.message}); setReady(true); }); }, []);
   async function createProject() {
     if (createInFlightRef.current) return;
+    if (name.trim().length > 120) {
+      setNotice({kind:"error",text:"Project names must be 120 characters or fewer."});
+      return;
+    }
     createInFlightRef.current = true;
     setCreatingProject(true);
     try {
@@ -64,6 +68,10 @@ function App() {
   async function renameProject(project: NovaProject) {
     const next = window.prompt("Project name", project.name);
     if (next === null || !next.trim()) return;
+    if (next.trim().length > 120) {
+      setNotice({kind:"error",text:"Project names must be 120 characters or fewer."});
+      return;
+    }
     try {
       await projectRepository.save({...project,name:next.trim(),updatedAt:new Date().toISOString()});
       await refresh();
