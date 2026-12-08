@@ -20,3 +20,5 @@
 
 /* Drag and drop feedback */
 .preview-node-wrap{cursor:grab;touch-action:pan-y}.preview-node-wrap:active{cursor:grabbing}.preview-node-wrap.node-selected{border-radius:8px}.preview-node-wrap[draggable="true"]{user-select:none}.preview-node-wrap[draggable="true"]:hover{outline:1px dashed #aab5df;outline-offset:3px}
+
+.preview-node-wrap.is-dragging{opacity:.42;outline:2px dashed #7888d8;outline-offset:3px}
