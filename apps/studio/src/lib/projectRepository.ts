@@ -2,7 +2,8 @@ import type { NovaProject } from "@nova/project-core";
 
 const DB_NAME = "nova-studio";
 const STORE = "projects";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
+const ASSET_STORE = "assets";
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -11,6 +12,7 @@ function openDatabase(): Promise<IDBDatabase> {
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: "id" });
+      if (!db.objectStoreNames.contains(ASSET_STORE)) db.createObjectStore(ASSET_STORE, { keyPath: "id" });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error("Could not open project storage."));
@@ -31,4 +33,25 @@ export const projectRepository = {
   list: () => withStore<NovaProject[]>("readonly", store => store.getAll()).then(items => items.sort((a,b) => b.updatedAt.localeCompare(a.updatedAt))),
   save: (project: NovaProject) => withStore<IDBValidKey>("readwrite", store => store.put(project)).then(() => project),
   remove: (id: string) => withStore<undefined>("readwrite", store => store.delete(id))
+};
+
+async function withAssetStore<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(ASSET_STORE, mode);
+    const request = action(tx.objectStore(ASSET_STORE));
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error("Asset storage operation failed."));
+    tx.oncomplete = () => db.close();
+    tx.onerror = () => { db.close(); reject(tx.error ?? new Error("Asset storage transaction failed.")); };
+    tx.onabort = () => { db.close(); reject(tx.error ?? new Error("Asset storage transaction was aborted.")); };
+  });
+}
+export const assetRepository = {
+  save: (id: string, blob: Blob) => withAssetStore<IDBValidKey>("readwrite", store => store.put({ id, blob, updatedAt: new Date().toISOString() })),
+  get: async (id: string): Promise<Blob | null> => {
+    const record = await withAssetStore<{ id: string; blob: Blob } | undefined>("readonly", store => store.get(id));
+    return record?.blob ?? null;
+  },
+  remove: (id: string) => withAssetStore<undefined>("readwrite", store => store.delete(id))
 };
