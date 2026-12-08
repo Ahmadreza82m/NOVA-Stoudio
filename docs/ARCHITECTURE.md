@@ -25,7 +25,7 @@ Important limitation: local browser storage is not cloud sync. Users should expo
 5. The user receives APK/AAB artifacts and a build report.
 
 ## Not implemented yet
-- Visual editor, component library and design-token system.
+- Full visual editor, complete component library and design-token system.
 - Logic graph editor and execution semantics.
 - Data/backend connectors.
 - Asset manager and advanced navigation editor.
@@ -44,8 +44,8 @@ Important limitation: local browser storage is not cloud sync. Users should expo
 
 ## Visual editor implementation slice
 
-The current editor operates on the shared `NovaProject.pages` model. Each page owns an ordered component list; components retain stable IDs, typed-by-convention `type` strings, extensible `props` records, and optional nested `children`. The editor supports page creation, selection, rename and deletion (while preserving at least one page), basic component insertion and property editing, order changes, and explicit local persistence. Core validation now checks component identity, type, props shape, and recursive child arrays. The current preview is a browser-rendered approximation for authoring feedback; it is not evidence of generated Compose fidelity. Drag-and-drop, full nested-container editing, undo/redo, code generation, and automated verification remain outstanding.
+The current editor operates on the shared `NovaProject.pages` model. Each page owns an ordered component list; components retain stable IDs, typed-by-convention `type` strings, extensible `props` records, and optional nested `children`. The editor supports page creation, selection, rename and deletion (while preserving at least one page), basic component insertion and property editing, recursive nested Card/Column/Row composition, recursive selection and deletion, sibling reordering, drag-and-drop reordering where browser drag events are supported, preview zoom, and explicit local persistence. Core validation checks component identity, type, props shape, and recursive child arrays. The current preview is a browser-rendered approximation for authoring feedback; it is not evidence of generated Compose fidelity. The editor also includes a 100-snapshot undo/redo history and keyboard shortcuts. These features are implemented in source but still require browser runtime and build verification.
 
 The preview zoom is a presentation-only editor control and does not mutate the project model. New page route allocation checks existing routes before assigning a route, preventing collisions after page deletion. No Android code generation or native preview is implied by this browser preview.
 
-Nested visual editing implementation: the editor traverses component trees for selection and property updates, supports child insertion into Card/Column/Row, recursively renders nested children, and supports recursive deletion and sibling reordering. Drag-and-drop, arbitrary reparenting, undo/redo, and runtime/build verification remain outstanding. The phone preview remains a browser approximation rather than a native Android renderer.
+Touch-oriented editing: inspector move controls reorder selected elements within their current parent, including nested children, so reordering does not depend on desktop drag-and-drop. The inspector reports sibling boundaries correctly for nested selections, and element counts include descendants. Drag-and-drop remains browser-dependent; arbitrary cross-parent reparenting is not yet supported. Undo/redo and local persistence are implemented in source but not yet runtime-tested. The phone preview remains a browser approximation rather than a native Android renderer.
