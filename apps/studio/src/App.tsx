@@ -11,6 +11,7 @@ function App() {
   const [ready, setReady] = useState(false);
   const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
+  const [creatingProject, setCreatingProject] = useState(false);
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
   const [menuId, setMenuId] = useState<string | null>(null);
@@ -28,6 +29,7 @@ function App() {
   async function createProject() {
     if (createInFlightRef.current) return;
     createInFlightRef.current = true;
+    setCreatingProject(true);
     try {
       const project = createEmptyProject(name.trim() || "Untitled project");
       await projectRepository.save(project);
@@ -39,6 +41,7 @@ function App() {
       setNotice({kind:"error",text:error instanceof Error ? error.message : "Could not create this project."});
     } finally {
       createInFlightRef.current = false;
+      setCreatingProject(false);
     }
   }
   async function deleteProject(project: NovaProject) {
@@ -162,7 +165,7 @@ function App() {
         <footer><span>NOVA STUDIO <b>0.1.1 · CORE FOUNDATION</b></span><span>Designed for ideas without limits.</span></footer>
       </div>
     </section>
-    {creating&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setCreating(false)}}><section className="create-modal"><button className="modal-close" onClick={()=>setCreating(false)} aria-label="Close"><X size={18}/></button><div className="modal-icon"><Plus size={20}/></div><span className="panel-kicker">NEW ANDROID PROJECT</span><h2>Start with an idea.</h2><p>Your project will be saved locally. You can export it any time.</p><label className="name-label">Project name<input autoFocus value={name} onChange={e=>setName(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")void createProject()}} placeholder="e.g. My next app"/></label><div className="modal-actions"><button className="subtle-button" onClick={()=>setCreating(false)}>Cancel</button><button className="primary-button" onClick={()=>void createProject()}><Plus size={16}/> Create project</button></div></section></div>}
+    {creating&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&!creatingProject)setCreating(false)}}><section className="create-modal"><button className="modal-close" disabled={creatingProject} onClick={()=>setCreating(false)} aria-label="Close"><X size={18}/></button><div className="modal-icon"><Plus size={20}/></div><span className="panel-kicker">NEW ANDROID PROJECT</span><h2>Start with an idea.</h2><p>Your project will be saved locally. You can export it any time.</p><label className="name-label">Project name<input autoFocus value={name} onChange={e=>setName(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!creatingProject)void createProject()}} placeholder="e.g. My next app"/></label><div className="modal-actions"><button className="subtle-button" disabled={creatingProject} onClick={()=>setCreating(false)}>Cancel</button><button className="primary-button" disabled={creatingProject} onClick={()=>void createProject()}>{creatingProject?<span className="loading-mark"/>:<Plus size={16}/>} {creatingProject?"Creating…":"Create project"}</button></div></section></div>}
     {notice&&<div className={`toast ${notice.kind}`}><span>{notice.kind==="success"?<Check size={16}/>:<X size={16}/>}</span>{notice.text}<button onClick={()=>setNotice(null)} aria-label="Dismiss"><X size={15}/></button></div>}
   </main>;
 }
