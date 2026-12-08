@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Columns2, Copy, Eye, Image, Layers3, LayoutGrid, MousePointer2, Plus, Save, Smartphone, Trash2, Type, RectangleHorizontal, Undo2, Redo2 } from "lucide-react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { NovaComponent, NovaProject } from "@nova/project-core";
 import { projectRepository } from "./lib/projectRepository";
 
@@ -139,7 +139,7 @@ function makeComponent(type: ComponentKind): NovaComponent {
   };
   return { id: uid(), type, props: defaults[type], ...( ["card", "column", "row"].includes(type) ? { children: [] } : {}) };
 }
-function LayerTree({ items, selectedId, collapsedIds, onSelect, onToggle, depth = 0 }: { items: NovaComponent[]; selectedId: string | null; collapsedIds: Set<string>; onSelect: (id: string) => void; onToggle: (id: string) => void; depth?: number }) {
+function LayerTree({ items, selectedId, collapsedIds, onSelect, onToggle, depth = 0 }: { items: NovaComponent[]; selectedId: string | null; collapsedIds: Set<string>; onSelect: (id: string) => void; onToggle: (id: string) => void; depth?: number }): ReactNode {
   return <>{items.map(item => {
     const hasChildren = Boolean(item.children?.length);
     const collapsed = collapsedIds.has(item.id);
