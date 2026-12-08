@@ -26,13 +26,13 @@ export function createEmptyProject(name = "Untitled project"): NovaProject {
   };
 }
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-const validId = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
+const validId = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0 && value.length <= 128;
 export function validateProject(value: unknown): string[] {
   const errors: string[] = [];
   if (!isRecord(value)) return ["Project data must be an object."];
   if (value.schemaVersion !== PROJECT_SCHEMA_VERSION) errors.push("Unsupported project schema version.");
   if (!validId(value.id)) errors.push("Project ID is missing.");
-  if (typeof value.name !== "string" || !value.name.trim()) errors.push("Project name is required.");
+  if (typeof value.name !== "string" || !value.name.trim() || value.name.length > 120) errors.push("Project name is required and must be 120 characters or fewer.");
   if (value.target !== "android") errors.push("Unsupported project target.");
   const app = value.app;
   if (!isRecord(app)) errors.push("Application settings are missing.");
@@ -42,7 +42,7 @@ export function validateProject(value: unknown): string[] {
     if (!Number.isInteger(app.versionCode) || Number(app.versionCode) < 1) errors.push("Version code must be a positive integer.");
     if (!Number.isInteger(app.minSdk) || !Number.isInteger(app.targetSdk) || Number(app.minSdk) < 21 || Number(app.targetSdk) < Number(app.minSdk)) errors.push("Android SDK range is invalid.");
   }
-  if (!Array.isArray(value.pages) || value.pages.length === 0) errors.push("A project must contain at least one page.");
+  if (!Array.isArray(value.pages) || value.pages.length === 0 || value.pages.length > 200) errors.push("A project must contain between 1 and 200 pages.");
   else {
     const pageIds = new Set<string>(); const routes = new Set<string>(); const componentIds = new Set<string>();
     const validateComponents = (items: unknown[], pageLabel: string, parentLabel = "root") => {
@@ -56,7 +56,7 @@ export function validateProject(value: unknown): string[] {
         if (!isRecord(component.props)) errors.push(`${label} properties must be an object.`);
         if (component.children !== undefined) {
           if (!Array.isArray(component.children)) errors.push(`${label} children must be an array.`);
-          else validateComponents(component.children, pageLabel, `nested in ${component.id}`);
+          else validateComponents(component.children, pageLabel, `nested in ${component.id}`, depth + 1);
         }
       });
     };
@@ -65,19 +65,19 @@ export function validateProject(value: unknown): string[] {
       if (!validId(page.id)) errors.push(`Page ${index + 1} has no ID.`);
       else if (pageIds.has(page.id)) errors.push(`Duplicate page ID: ${page.id}`);
       else pageIds.add(page.id);
-      if (typeof page.name !== "string" || !page.name.trim()) errors.push(`Page ${index + 1} needs a name.`);
-      if (typeof page.route !== "string" || !page.route.startsWith("/")) errors.push(`Page ${index + 1} route must start with /.`);
+      if (typeof page.name !== "string" || !page.name.trim() || page.name.length > 120) errors.push(`Page ${index + 1} needs a name of 120 characters or fewer.`);
+      if (typeof page.route !== "string" || !page.route.startsWith("/") || page.route.length > 256 || /[?#\\s]/.test(page.route)) errors.push(`Page ${index + 1} route must be a valid path beginning with / and contain no query, fragment or whitespace.`);
       else if (routes.has(page.route)) errors.push(`Duplicate page route: ${page.route}`);
       else routes.add(page.route);
       if (!Array.isArray(page.components)) errors.push(`Page ${index + 1} components must be an array.`);
       else validateComponents(page.components, `Page ${index + 1}`);
     });
   }
-  if (!Array.isArray(value.resources)) errors.push("Project resources must be an array.");
+  if (!Array.isArray(value.resources) || value.resources.length > 1000) errors.push("Project resources must be an array containing no more than 1000 items.");
   else {
     const resourceIds = new Set<string>();
     value.resources.forEach((resource, index) => {
-      if (!isRecord(resource) || !validId(resource.id) || typeof resource.name !== "string" || typeof resource.path !== "string" || !["image","icon","font","file"].includes(String(resource.kind))) errors.push(`Resource ${index + 1} is invalid.`);
+      if (!isRecord(resource) || !validId(resource.id) || typeof resource.name !== "string" || !resource.name.trim() || resource.name.length > 160 || typeof resource.path !== "string" || !resource.path.trim() || resource.path.length > 1024 || !["image","icon","font","file"].includes(String(resource.kind))) errors.push(`Resource ${index + 1} is invalid.`);
       else if (resourceIds.has(resource.id)) errors.push(`Duplicate resource ID: ${resource.id}`);
       else resourceIds.add(resource.id);
     });
