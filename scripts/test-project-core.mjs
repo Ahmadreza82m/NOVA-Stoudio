@@ -1,0 +1,56 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import ts from "typescript";
+
+const source = await readFile(new URL("../packages/project-core/src/index.ts", import.meta.url), "utf8");
+const compiled = ts.transpileModule(source, {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 }
+});
+if (compiled.diagnostics?.some(item => item.category === ts.DiagnosticCategory.Error)) {
+  throw new Error("Project core test bootstrap could not transpile the TypeScript source.");
+}
+const moduleUrl = "data:text/javascript;base64," + Buffer.from(compiled.outputText).toString("base64");
+const core = await import(moduleUrl);
+
+const project = core.createEmptyProject("Core verification");
+assert.deepEqual(core.validateProject(project), [], "new projects should pass validation");
+
+const serialized = core.serializeProject(project);
+assert.deepEqual(core.parseProjectFile(serialized), project, "project envelope should round-trip");
+
+const invalidPackage = structuredClone(project);
+invalidPackage.app.packageName = "not a package";
+assert.ok(core.validateProject(invalidPackage).some(message => message.includes("Application ID")), "invalid package names should be rejected");
+
+const duplicateRoute = structuredClone(project);
+duplicateRoute.pages.push({ ...structuredClone(project.pages[0]), id: "another-page", name: "Second" });
+assert.ok(core.validateProject(duplicateRoute).some(message => message.includes("Duplicate page route")), "duplicate routes should be rejected");
+
+const duplicateNestedId = structuredClone(project);
+duplicateNestedId.pages[0].components = [
+  { id: "same-id", type: "column", props: {}, children: [{ id: "same-id", type: "text", props: {} }] }
+];
+assert.ok(core.validateProject(duplicateNestedId).some(message => message.includes("Duplicate component ID")), "duplicate nested component IDs should be rejected");
+
+const missingImage = structuredClone(project);
+missingImage.pages[0].components = [{ id: "image-1", type: "image", props: { assetId: "missing-asset" } }];
+assert.ok(core.validateProject(missingImage).some(message => message.includes("missing image asset")), "dangling image references should be rejected");
+
+const imageProject = structuredClone(project);
+imageProject.resources.push({ id: "asset-1", kind: "image", name: "sample.png", path: "indexeddb://assets/asset-1" });
+imageProject.pages[0].components = [{ id: "image-1", type: "image", props: { assetId: "asset-1" } }];
+const bundle = core.serializeProjectBundle(imageProject, [{ id: "asset-1", mimeType: "image/png", dataBase64: "aGVsbG8=" }]);
+const parsedBundle = core.parseProjectBundle(bundle);
+assert.deepEqual(parsedBundle.project, imageProject, "portable project metadata should round-trip");
+assert.deepEqual(parsedBundle.assets, [{ id: "asset-1", mimeType: "image/png", dataBase64: "aGVsbG8=" }], "embedded assets should round-trip");
+
+assert.throws(() => core.serializeProjectBundle(imageProject, []), /Missing image files/, "exports must not silently omit referenced image files");
+assert.throws(() => core.serializeProjectBundle(imageProject, [
+  { id: "asset-1", mimeType: "image/png", dataBase64: "aGVsbG8=" },
+  { id: "asset-1", mimeType: "image/png", dataBase64: "aGVsbG8=" }
+]), /duplicate asset ID/i, "duplicate embedded asset IDs should be rejected");
+
+const legacyEnvelope = JSON.stringify({ format: "nova-studio-project", formatVersion: 1, project });
+assert.deepEqual(core.parseProjectBundle(legacyEnvelope).assets, [], "legacy bundles without an assets field should remain importable");
+
+console.log("NOVA Project Core checks passed (10 assertions groups).");
