@@ -192,7 +192,8 @@ function PreviewComponent({ component, selectedId, onSelect, onMove, onDragStart
     borderRadius: typeof p.radius === "number" ? p.radius : undefined,
     textAlign: p.align === "center" ? "center" : p.align === "end" ? "right" : "left",
     minHeight: typeof p.height === "number" ? p.height : undefined,
-    width: p.widthMode === "fit" ? "fit-content" : p.widthMode === "percent" && typeof p.width === "number" ? `${p.width}%` : "100%",
+    // The wrapper owns the selected width mode; the control fills that wrapper.
+    width: p.widthMode === "fit" ? "fit-content" : "100%",
     gap: typeof p.gap === "number" ? p.gap : undefined,
     alignItems: p.childAlign === "center" ? "center" : p.childAlign === "end" ? "flex-end" : "stretch",
     justifyContent: p.justify === "center" ? "center" : p.justify === "end" ? "flex-end" : p.justify === "between" ? "space-between" : "flex-start"
