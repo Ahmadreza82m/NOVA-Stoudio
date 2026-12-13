@@ -76,6 +76,7 @@ This checklist is the acceptance gate for closing Phase 2. Source implementation
 - [ ] On the dashboard, verify project action buttons announce their expanded state and expose menu/menuitem semantics.
 - [ ] Verify the create-project modal is announced as a modal dialog with its visible heading as the accessible name.
 - [ ] Open the create-project modal, confirm focus moves inside it, Tab and Shift+Tab remain within the dialog, Escape closes it when creation is not in progress, and focus returns to the New project trigger.
+- [ ] Verify project menus open with focus on the first action, close on outside pointer interaction or Escape, restore focus to the trigger on Escape, and support ArrowUp/ArrowDown/Home/End navigation.
 - [ ] Verify dashboard success notices are politely announced and error notices are announced assertively.
 - [ ] With a screen reader, confirm selected canvas elements expose their selected state, the active page tab is announced as the current page, and save/notification updates are announced without moving focus.
 - [ ] Trigger a long validation message on a 320 CSS px viewport; confirm the notification wraps, stays within safe-area margins and its dismiss control remains reachable.
