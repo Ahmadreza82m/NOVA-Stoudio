@@ -528,8 +528,12 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
     const retainedIds = new Set(projectRef.current.resources.filter(resource => resource.kind === "image").map(resource => resource.id));
     const deletions = [...pendingAssetDeletionRef.current].filter(id => !retainedIds.has(id));
     const results = await Promise.all(deletions.map(id => assetRepository.remove(id).then(() => true).catch(() => false)));
-    pendingAssetDeletionRef.current.clear();
-    if (results.some(result => !result)) setNotice("Project saved, but one or more unused image files could not be deleted from local storage.");
+    const failedIds = deletions.filter((_, index) => !results[index]);
+    pendingAssetDeletionRef.current = new Set(failedIds);
+    if (failedIds.length) {
+      setNotice("Project is saved, but some unused image files could not be deleted. Retry Back to finish cleanup.");
+      return;
+    }
     onBack();
   }
   return <main className="editor-shell">
