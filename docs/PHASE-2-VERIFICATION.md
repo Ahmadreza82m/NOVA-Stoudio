@@ -53,6 +53,7 @@ This checklist is the acceptance gate for closing Phase 2. Source implementation
 - [ ] Trigger manual save while autosave is pending; confirm no conflicting writes occur.
 - [ ] Simulate a storage failure if practical; confirm the editor reports failure and does not falsely show Saved.
 - [ ] Navigate Back with unsaved changes; confirm it waits for save and remains in the editor if saving fails.
+- [ ] Simulate asset deletion failure while leaving the editor; confirm the editor stays open, reports the cleanup failure and retries only failed deletions on the next Back attempt.
 - [ ] Refresh or close the tab with unsaved changes; confirm the browser offers its native leave-page warning.
 - [ ] Install the PWA, open it once online, then test app-shell loading offline.
 - [ ] Confirm local project data remains device/browser scoped and is not presented as cloud sync.
