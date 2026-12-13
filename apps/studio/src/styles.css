@@ -151,3 +151,119 @@ button:focus-visible,[role="button"]:focus-visible,input:focus-visible,textarea:
 /* Future workspace destinations are visibly unavailable until implemented. */
 .rail-button:disabled{opacity:.34;cursor:not-allowed;background:transparent;color:#929aaa}
 .rail-button:disabled:hover{background:transparent;color:#929aaa}
+
+
+/* NOVA theme system — dark workspace surfaces, with the phone preview kept true to the project. */
+:root{color-scheme:light}
+:root[data-theme="dark"]{color-scheme:dark;background:#111722;color:#e8ebf3}
+:root[data-theme="dark"] body{background:#111722;color:#e8ebf3}
+:root[data-theme="dark"] .shell{background:radial-gradient(ellipse at 78% 5%,#27304a 0,transparent 36%),#111722;color:#e8ebf3}
+:root[data-theme="dark"] .workspace{background:transparent}
+:root[data-theme="dark"] .rail{background:#171f2d;border-right:1px solid #293449}
+:root[data-theme="dark"] .topbar{background:#171f2ddd;border-color:#293449}
+:root[data-theme="dark"] .wordmark{color:#f0f2f7}
+:root[data-theme="dark"] .wordmark span,:root[data-theme="dark"] .local-indicator{color:#9ba6ba}
+:root[data-theme="dark"] .content{color:#e8ebf3}
+:root[data-theme="dark"] .hero h1,:root[data-theme="dark"] .section-heading h2{color:#edf0f7}
+:root[data-theme="dark"] .hero p,:root[data-theme="dark"] .section-heading p{color:#9ba6ba}
+:root[data-theme="dark"] .eyebrow,:root[data-theme="dark"] .panel-kicker{color:#9ba7bd}
+:root[data-theme="dark"] .project-card,:root[data-theme="dark"] .new-card,:root[data-theme="dark"] .feature-panel,:root[data-theme="dark"] .system-panel{background:#1b2534;border-color:#2b374b;box-shadow:0 8px 26px #070b1220}
+:root[data-theme="dark"] .project-card h3,:root[data-theme="dark"] .feature-panel h3{color:#edf0f7}
+:root[data-theme="dark"] .project-card>p,:root[data-theme="dark"] .feature-panel p,:root[data-theme="dark"] .card-bottom{color:#9ba6b8}
+:root[data-theme="dark"] .count-pill{background:#2b3550;color:#aab8f1}
+:root[data-theme="dark"] .search-field,:root[data-theme="dark"] .subtle-button,:root[data-theme="dark"] .icon-button,:root[data-theme="dark"] .more-button{background:#202b3b;border-color:#354157;color:#c0c8d7}
+:root[data-theme="dark"] .search-field input{color:#edf0f7}
+:root[data-theme="dark"] .search-field input::placeholder{color:#8793a8}
+:root[data-theme="dark"] .menu-popover{background:#202b3b;border-color:#3a465c;box-shadow:0 16px 38px #05080e88}
+:root[data-theme="dark"] .menu-popover button{color:#c6cede}
+:root[data-theme="dark"] .menu-popover button:hover{background:#2b3850}
+:root[data-theme="dark"] .open-button{background:#2c3854;color:#aebcf4}
+:root[data-theme="dark"] .system-title,:root[data-theme="dark"] .system-row{color:#aab4c5}
+:root[data-theme="dark"] .empty-state{color:#aab4c5}
+:root[data-theme="dark"] .empty-state h3{color:#e8ebf3}
+:root[data-theme="dark"] footer{color:#8f9bb0;border-color:#2a3548}
+:root[data-theme="dark"] .create-modal{background:#202b3b;border-color:#3a465c;color:#e8ebf3}
+:root[data-theme="dark"] .create-modal h2{color:#f0f2f7}
+:root[data-theme="dark"] .create-modal p,:root[data-theme="dark"] .name-label{color:#aeb8c9}
+:root[data-theme="dark"] .name-label input{background:#151e2b;border-color:#3a465c;color:#f0f2f7}
+:root[data-theme="dark"] .modal-close{background:#263246;border-color:#3a465c;color:#c3ccdc}
+:root[data-theme="dark"] .modal-backdrop{background:#080d16bb}
+:root[data-theme="dark"] .toast{box-shadow:0 12px 35px #05080e88}
+
+/* Editor chrome */
+:root[data-theme="dark"] .editor-shell{background:#111722;color:#e8ebf3}
+:root[data-theme="dark"] .editor-topbar{background:#171f2f;border-color:#2b374b}
+:root[data-theme="dark"] .editor-back,:root[data-theme="dark"] .history-button{background:#202b3b;border-color:#354157;color:#c1cada}
+:root[data-theme="dark"] .editor-project-title strong{color:#edf0f7}
+:root[data-theme="dark"] .editor-project-title>i{background:#53617a}
+:root[data-theme="dark"] .editor-brand{color:#e9edf6}
+:root[data-theme="dark"] .editor-brand b{color:#9ca8bd}
+:root[data-theme="dark"] .save-state{color:#a9cbb0}
+:root[data-theme="dark"] .save-state.unsaved{color:#e2b77f}
+:root[data-theme="dark"] .editor-heading h1{color:#edf0f7}
+:root[data-theme="dark"] .editor-heading p{color:#9ba6ba}
+:root[data-theme="dark"] .editor-kicker{color:#96a3bb}
+:root[data-theme="dark"] .device-chip{background:#202b3b;border-color:#354157;color:#c0c9d9}
+:root[data-theme="dark"] .page-strip-label b{color:#cbd3e1}
+:root[data-theme="dark"] .page-tab{background:#202a39;color:#aeb9ca}
+:root[data-theme="dark"] .page-tab.active{background:#2b3854;border-color:#53638d;color:#dce4ff}
+:root[data-theme="dark"] .page-tab>span{color:#8593ad}
+:root[data-theme="dark"] .add-page-button{background:#1b2534;border-color:#46536d;color:#b1bdd4}
+:root[data-theme="dark"] .page-actions button{background:#202b3b;border-color:#354157;color:#c0c9d9}
+:root[data-theme="dark"] .editor-library,:root[data-theme="dark"] .editor-inspector,:root[data-theme="dark"] .editor-canvas-panel{background:#1b2534;border-color:#2d394d}
+:root[data-theme="dark"] .panel-heading h2,:root[data-theme="dark"] .layer-panel-heading b{color:#e3e8f2}
+:root[data-theme="dark"] .component-count,:root[data-theme="dark"] .layer-panel-heading>span{color:#9ca9bd}
+:root[data-theme="dark"] .library-item{background:#202b3b;border-color:#344158;color:#d0d7e5}
+:root[data-theme="dark"] .library-item:hover{background:#293751;border-color:#52628c}
+:root[data-theme="dark"] .library-item small{color:#9ba7bb}
+:root[data-theme="dark"] .library-icon,:root[data-theme="dark"] .feature-icon,:root[data-theme="dark"] .inspector-symbol{background:#2b3650;color:#aab8f1}
+:root[data-theme="dark"] .library-note{background:#202b3b;color:#aab5c8}
+:root[data-theme="dark"] .layer-panel{border-color:#344055}
+:root[data-theme="dark"] .layer-row.selected{background:#2a3650}
+:root[data-theme="dark"] .layer-select{color:#c2ccdc}
+:root[data-theme="dark"] .layer-type-icon{background:#2b3650;color:#aab8f1}
+:root[data-theme="dark"] .layer-select small,:root[data-theme="dark"] .layer-name{color:#aeb9ca}
+:root[data-theme="dark"] .layer-reorder button{color:#a9b5ca}
+:root[data-theme="dark"] .layer-reorder button:hover,:root[data-theme="dark"] .layer-reorder button:focus-visible{background:#303e5a;border-color:#4b5c82;color:#d6def7}
+:root[data-theme="dark"] .canvas-toolbar{border-color:#344055}
+:root[data-theme="dark"] .canvas-toolbar b{color:#e2e8f2}
+:root[data-theme="dark"] .canvas-zoom{color:#aab5c8}
+:root[data-theme="dark"] .canvas-stage{background-color:#151e2b;background-image:radial-gradient(#3a465c .7px,transparent .7px)}
+:root[data-theme="dark"] .canvas-footer{background:#1b2534;border-color:#344055;color:#9da9bd}
+:root[data-theme="dark"] .inspector-empty{color:#a0abc0}
+:root[data-theme="dark"] .inspector-empty b{color:#dce3f0}
+:root[data-theme="dark"] .property-label{color:#c0cad9}
+:root[data-theme="dark"] .property-label b{color:#9ba8bc}
+:root[data-theme="dark"] .property-input{background:#151e2b;border-color:#3a465c;color:#edf0f7}
+:root[data-theme="dark"] .property-input::placeholder{color:#8491a7}
+:root[data-theme="dark"] .color-control{background:#151e2b;border-color:#3a465c}
+:root[data-theme="dark"] .color-control code{color:#b4bfd1}
+:root[data-theme="dark"] .property-divider{background:#344055}
+:root[data-theme="dark"] .alignment-options button,:root[data-theme="dark"] .element-actions button{background:#202b3b;border-color:#3a465c;color:#c0c9d9}
+:root[data-theme="dark"] .alignment-options button.chosen{background:#303d5c;border-color:#7184c5;color:#e0e6ff}
+:root[data-theme="dark"] .nested-preview{background:#202b3b;border-color:#52617d}
+:root[data-theme="dark"] .nested-empty{background:#202b3b;border-color:#52617d;color:#aab5c8}
+:root[data-theme="dark"] .nested-add-grid button{background:#263348;border-color:#40506d;color:#d0d9eb}
+:root[data-theme="dark"] .asset-library-item{background:#202b3b;border-color:#3a465c}
+:root[data-theme="dark"] .asset-library-item.active{background:#2b3854;border-color:#7184c5}
+:root[data-theme="dark"] .asset-library-select>span:not(.asset-missing),:root[data-theme="dark"] .asset-library-select small{color:#c0cada}
+:root[data-theme="dark"] .asset-library-actions button{background:#263348;border-color:#40506d;color:#c0cada}
+:root[data-theme="dark"] .asset-action-button{background:#303d5c;border-color:#53658f;color:#dce4ff}
+:root[data-theme="dark"] .asset-clear-button{background:#2b252d;border-color:#69444c;color:#efb9bd}
+:root[data-theme="dark"] .asset-hint{color:#a0abc0}
+:root[data-theme="dark"] .page-inspector-intro{background:#202b3b;border-color:#3a465c}
+:root[data-theme="dark"] .page-inspector-intro b{color:#d6deed}
+:root[data-theme="dark"] .page-inspector-intro span{color:#aab5c8}
+:root[data-theme="dark"] .editor-toast{background:#303d5c;color:#f0f3ff}
+:root[data-theme="dark"] .editor-save{background:#7183d2;color:#fff}
+:root[data-theme="dark"] .editor-save:hover{background:#8092e2}
+:root[data-theme="dark"] .editor-save:disabled{opacity:.55}
+
+/* Keep the designed Android screen preview independent from the editor theme. */
+:root[data-theme="dark"] .phone-screen{background:#fff;color:#303747}
+:root[data-theme="dark"] .preview-status,:root[data-theme="dark"] .preview-appbar{color:#303747}
+:root[data-theme="dark"] .preview-appbar{background:#fff;border-color:#f0f0f2}
+:root[data-theme="dark"] .preview-content{color:#303747}
+:root[data-theme="dark"] .preview-element{color:inherit}
+:root[data-theme="dark"] .canvas-empty{color:#8e96a7}
+:root[data-theme="dark"] .canvas-empty b{color:#5a6377}
