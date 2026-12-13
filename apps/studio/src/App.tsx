@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowDownToLine, ArrowUpFromLine, Blocks, Check, ChevronRight, Code2, FolderKanban, Layers3, MoreHorizontal, Plus, Search, Settings2, Sparkles, Trash2, Workflow, X } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Blocks, Check, ChevronRight, Code2, FolderKanban, Layers3, MoreHorizontal, Moon, Plus, Search, Settings2, Sparkles, Sun, Trash2, Workflow, X } from "lucide-react";
 import { createEmptyProject, parseProjectBundle, serializeProjectBundle, type NovaProject, type NovaComponent } from "@nova/project-core";
 import { assetRepository, projectRepository } from "./lib/projectRepository";
 import VisualEditor from "./VisualEditor";
 
 type Notice = { kind: "success" | "error"; text: string };
 function App() {
+  const [theme, setTheme] = useState<"light" | "dark">(() => { try { return localStorage.getItem("nova-theme") === "dark" ? "dark" : "light"; } catch { return "light"; } });
   const [projects, setProjects] = useState<NovaProject[]>([]);
   const [activeProject, setActiveProject] = useState<NovaProject | null>(null);
   const [ready, setReady] = useState(false);
@@ -22,6 +23,7 @@ function App() {
     const items = await projectRepository.list();
     setProjects(items);
   }
+  useEffect(() => { document.documentElement.dataset.theme = theme; try { localStorage.setItem("nova-theme", theme); } catch { /* Theme remains active for this session. */ } }, [theme]);
   useEffect(() => { refresh().then(() => setReady(true)).catch(e => { setNotice({kind:"error",text:e.message}); setReady(true); }); }, []);
   async function createProject() {
     if (createInFlightRef.current) return;
@@ -170,11 +172,11 @@ function App() {
     if (importRef.current) importRef.current.value="";
   }
   const visible = projects.filter(p => p.name.toLowerCase().includes(query.toLowerCase()));
-  if (activeProject) return <VisualEditor project={activeProject} onBack={() => { setActiveProject(null); void refresh(); }} />;
+  if (activeProject) return <VisualEditor project={activeProject} theme={theme} onToggleTheme={() => setTheme(value => value === "dark" ? "light" : "dark")} onBack={() => { setActiveProject(null); void refresh(); }} />;
   return <main className="shell">
     <aside className="rail"><div className="brand-mark">N</div><button className="rail-button active" aria-label="Projects"><FolderKanban size={19}/></button><button className="rail-button" aria-label="Design studio — coming in a later phase" title="Design studio — coming in a later phase" disabled><Layers3 size={19}/></button><button className="rail-button" aria-label="Logic studio — coming in a later phase" title="Logic studio — coming in a later phase" disabled><Workflow size={19}/></button><button className="rail-button" aria-label="Code — coming in a later phase" title="Code — coming in a later phase" disabled><Code2 size={19}/></button><div className="rail-spacer"/><button className="rail-button" aria-label="Settings — not available yet" title="Settings — not available yet" disabled><Settings2 size={19}/></button><div className="avatar">AR</div></aside>
     <section className="workspace">
-      <header className="topbar"><div className="wordmark">NOVA <span>STUDIO</span></div><div className="topbar-right"><span className="local-indicator"><i/> Saved locally</span><button className="icon-button" aria-label="Search projects" onClick={()=>document.getElementById("project-search")?.focus()}><Search size={18}/></button></div></header>
+      <header className="topbar"><div className="wordmark">NOVA <span>STUDIO</span></div><div className="topbar-right"><span className="local-indicator"><i/> Saved locally</span><button className="icon-button" aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} title={theme === "dark" ? "Light theme" : "Dark theme"} onClick={() => setTheme(value => value === "dark" ? "light" : "dark")}><>{theme === "dark" ? <Sun size={17}/> : <Moon size={17}/>}</></button><button className="icon-button" aria-label="Search projects" onClick={()=>document.getElementById("project-search")?.focus()}><Search size={18}/></button></div></header>
       <div className="content">
         <div className="eyebrow"><span className="eyebrow-line"/> YOUR CREATIVE WORKSPACE</div>
         <div className="hero"><div><h1>Build something<br/><em>remarkable.</em></h1><p>Design, connect and build native Android experiences — all in one workspace.</p></div><div className="hero-orbit" aria-hidden="true"><div className="orbit-ring ring-one"/><div className="orbit-ring ring-two"/><div className="orbit-core"><Sparkles size={28}/></div><span className="orbit-dot dot-one"/><span className="orbit-dot dot-two"/></div></div>
