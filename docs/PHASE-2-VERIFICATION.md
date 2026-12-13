@@ -58,7 +58,13 @@ This checklist is the acceptance gate for closing Phase 2. Source implementation
 - [ ] Install the PWA, open it once online, then test app-shell loading offline.
 - [ ] Confirm local project data remains device/browser scoped and is not presented as cloud sync.
 
-## E. Responsive and accessibility checks
+## E. Theme, responsive and accessibility checks
+
+- [ ] Switch between light and dark themes from the dashboard; confirm all workspace surfaces, text, controls, dialogs and menus remain readable.
+- [ ] Switch themes from inside the visual editor; confirm the preference remains active when navigating back to the dashboard and reopening the editor.
+- [ ] Reload the browser in dark mode; confirm the saved theme preference is restored.
+- [ ] Confirm the phone canvas continues to represent the designed app screen and is not recolored by the NOVA workspace theme.
+- [ ] Confirm theme controls expose clear accessible names for the destination theme.
 
 - [ ] Verify narrow Android viewport (320–360 CSS px), common phone width, tablet and desktop layouts.
 - [ ] Confirm no horizontal page overflow or clipped primary actions.
@@ -83,4 +89,4 @@ Record the browser/device, date, results and any reproducible defects before clo
 
 ## Current verification status
 
-The core verification suite and its package script are committed. The suite currently covers 17 assertion groups, including malformed routes/settings, duplicate resources, unsupported image MIME types, malformed Base64 payloads and unreferenced bundled assets. The source changes, scripts and documentation have been re-fetched from GitHub and checked for the expected content. Dashboard refresh no longer performs a destructive orphan-asset sweep, avoiding cross-tab races with assets being added before their project reference is saved. Explicit project deletion still cleans up unshared assets. Export download URLs are retained for 30 seconds to better accommodate slower mobile download handling. The automated suite, workspace typecheck, production build, browser runtime and Android-device checks have not yet been executed in a verified environment. Phase 2 therefore remains **implemented but not yet verified/closed**.
+The core verification suite and its package script are committed. The authoring workspace now supports persistent light/dark theme selection from both the dashboard and editor; theme preference is stored locally and does not alter the designed phone-screen appearance. The suite currently covers 17 assertion groups, including malformed routes/settings, duplicate resources, unsupported image MIME types, malformed Base64 payloads and unreferenced bundled assets. The source changes, scripts and documentation have been re-fetched from GitHub and checked for the expected content. Dashboard refresh no longer performs a destructive orphan-asset sweep, avoiding cross-tab races with assets being added before their project reference is saved. Explicit project deletion still cleans up unshared assets. Export download URLs are retained for 30 seconds to better accommodate slower mobile download handling. The automated suite, workspace typecheck, production build, browser runtime and Android-device checks have not yet been executed in a verified environment. Phase 2 therefore remains **implemented but not yet verified/closed**.
