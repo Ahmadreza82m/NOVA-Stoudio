@@ -73,6 +73,8 @@ This checklist is the acceptance gate for closing Phase 2. Source implementation
 - [ ] Confirm page tabs, component library, layer tree and asset library can be reached by touch scrolling.
 - [ ] Confirm touch targets remain usable and safe-area spacing is respected.
 - [ ] Navigate interactive controls with a keyboard and verify visible focus indicators.
+- [ ] With a screen reader, confirm selected canvas elements expose their selected state, the active page tab is announced as the current page, and save/notification updates are announced without moving focus.
+- [ ] Trigger a long validation message on a 320 CSS px viewport; confirm the notification wraps, stays within safe-area margins and its dismiss control remains reachable.
 - [ ] Enable reduced motion and confirm nonessential motion is suppressed.
 
 ## Required technical checks
