@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Columns2, Copy, Eye, Image, Layers3, LayoutGrid, MousePointer2, Plus, Save, Smartphone, Trash2, Type, RectangleHorizontal, Undo2, Redo2 } from "lucide-react";
+import { ArrowLeft, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Columns2, Copy, Eye, Image, Layers3, LayoutGrid, Moon, MousePointer2, Plus, Save, Smartphone, Sun, Trash2, Type, RectangleHorizontal, Undo2, Redo2 } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import type { NovaComponent, NovaProject } from "@nova/project-core";
 import { assetRepository, projectRepository } from "./lib/projectRepository";
 
-type Props = { project: NovaProject; onBack: () => void };
+type Props = { project: NovaProject; theme: "light" | "dark"; onToggleTheme: () => void; onBack: () => void };
 type ComponentKind = "text" | "button" | "card" | "column" | "row" | "spacer" | "image";
 const library: { type: ComponentKind; label: string; icon: typeof Type; hint: string }[] = [
   { type: "text", label: "Text", icon: Type, hint: "A text element" },
@@ -210,7 +210,7 @@ function PreviewComponent({ component, selectedId, onSelect, onMove, onDragStart
     {isContainer(component) && !component.children?.length ? <div className="nested-empty">Empty container · add elements from properties</div> : null}
   </div>;
 }
-export default function VisualEditor({ project: initialProject, onBack }: Props) {
+export default function VisualEditor({ project: initialProject, theme, onToggleTheme, onBack }: Props) {
   const [project, setProject] = useState(initialProject);
   const pastRef = useRef<NovaProject[]>([]);
   const futureRef = useRef<NovaProject[]>([]);
@@ -540,7 +540,7 @@ export default function VisualEditor({ project: initialProject, onBack }: Props)
     <header className="editor-topbar">
       <button className="editor-back" onClick={() => void goBack()} aria-label="Back to projects"><ArrowLeft size={18}/></button>
       <div className="editor-project-title"><span className="editor-brand">NOVA <b>STUDIO</b></span><i/> <strong>{project.name}</strong></div>
-      <div className="editor-actions"><button className="history-button" onClick={undo} disabled={pastRef.current.length === 0} aria-label="Undo" title="Undo"><Undo2 size={15}/></button><button className="history-button" onClick={redo} disabled={futureRef.current.length === 0} aria-label="Redo" title="Redo"><Redo2 size={15}/></button><span className={saved ? "save-state" : "save-state unsaved"}>{saved ? <Check size={13}/> : <span className="unsaved-dot"/>}{saved ? "Saved" : "Unsaved"}</span><button className="editor-save" onClick={() => void save()} disabled={saving}><Save size={15}/>{saving ? "Saving…" : "Save"}</button></div>
+      <div className="editor-actions"><button className="history-button theme-toggle" onClick={onToggleTheme} aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} title={theme === "dark" ? "Light theme" : "Dark theme"}>{theme === "dark" ? <Sun size={15}/> : <Moon size={15}/>}</button><button className="history-button" onClick={undo} disabled={pastRef.current.length === 0} aria-label="Undo" title="Undo"><Undo2 size={15}/></button><button className="history-button" onClick={redo} disabled={futureRef.current.length === 0} aria-label="Redo" title="Redo"><Redo2 size={15}/></button><span className={saved ? "save-state" : "save-state unsaved"}>{saved ? <Check size={13}/> : <span className="unsaved-dot"/>}{saved ? "Saved" : "Unsaved"}</span><button className="editor-save" onClick={() => void save()} disabled={saving}><Save size={15}/>{saving ? "Saving…" : "Save"}</button></div>
     </header>
     <div className="editor-heading"><div><span className="editor-kicker">VISUAL DESIGN STUDIO / {String(project.pages.findIndex(item => item.id === page?.id) + 1).padStart(2, "0")}</span><h1>{page?.name ?? "New page"}</h1><p>Build your screen by adding elements, then select any element to edit its properties.</p></div><div className="device-chip"><Smartphone size={15}/> Phone canvas <span>·</span> Browser preview</div></div>
     <div className="page-strip"><div className="page-strip-label"><span className="editor-kicker">SCREENS</span><b>{project.pages.length} pages</b></div><div className="page-tabs">{project.pages.map((item, index) => <button key={item.id} className={item.id === page?.id ? "page-tab active" : "page-tab"} onClick={() => { setActivePageId(item.id); setSelectedId(null); }}><span>{String(index + 1).padStart(2, "0")}</span>{item.name}</button>)}<button className="add-page-button" onClick={addPage}><Plus size={14}/> Add page</button></div><div className="page-actions"><button onClick={renamePage} disabled={!page}>Rename</button><button onClick={removePage} disabled={project.pages.length <= 1}>Delete</button></div></div>
