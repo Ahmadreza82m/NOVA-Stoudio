@@ -25,7 +25,7 @@ NOVA Studio is a mobile-first authoring environment for creating native Android 
 - Duplicate selected components, including nested subtrees, with fresh IDs and insertion beside the original element.
 - Guard component duplication against the project-wide 5000-component limit and the 64-level nesting limit.
 - Reorder elements using drag-and-drop where browser drag events are supported; inspector move controls also support touch-first use.
-- Manage multiple pages: add, select, rename and delete, while preserving at least one page. Configure each screen's background color, content padding and vertical scrolling.
+- Manage multiple pages: add, select, rename and delete, while preserving at least one page. Configure each screen's background color, content padding and vertical scrolling inside a fixed-height phone viewport. The canvas wrapper applies fill/percent/fit sizing once, so percentage widths are not compounded by the child control.
 - Enforce the project limits in the editor: 200 pages, 5000 components and 64 nesting levels, including drag-and-drop moves and subtree duplication, rather than waiting for save-time validation.
 - Adjust preview zoom.
 - Persistent light and dark workspace themes with a one-tap toggle in both the project dashboard and visual editor; the preference is stored locally in the browser, while the phone canvas retains the designed app screen appearance.
