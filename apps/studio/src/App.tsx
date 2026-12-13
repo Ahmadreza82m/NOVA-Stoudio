@@ -92,14 +92,19 @@ function App() {
     const assetsToDelete = project.resources.filter(resource => resource.kind === "image" && !sharedAssetIds.has(resource.id));
     try {
       await projectRepository.remove(project.id);
-      const cleanup = await Promise.all(assetsToDelete.map(resource => assetRepository.remove(resource.id).then(() => true).catch(() => false)));
+    } catch (error) {
+      setNotice({kind:"error",text:error instanceof Error ? error.message : "Could not delete this project."});
+      return;
+    }
+    setMenuId(null);
+    const cleanup = await Promise.all(assetsToDelete.map(resource => assetRepository.remove(resource.id).then(() => true).catch(() => false)));
+    try {
       await refresh();
-      setMenuId(null);
       setNotice(cleanup.some(ok => !ok)
         ? {kind:"error",text:"Project deleted, but some unused image files could not be cleaned up."}
         : {kind:"success",text:"Project and its unused local images deleted."});
-    } catch (error) {
-      setNotice({kind:"error",text:error instanceof Error ? error.message : "Could not delete this project."});
+    } catch {
+      setNotice({kind:"error",text:"Project was deleted, but the dashboard could not refresh. Reload the page to update the list."});
     }
   }
   async function renameProject(project: NovaProject) {
@@ -111,11 +116,16 @@ function App() {
     }
     try {
       await projectRepository.save({...project,name:next.trim(),updatedAt:new Date().toISOString()});
-      await refresh();
-      setMenuId(null);
-      setNotice({kind:"success",text:"Project renamed successfully."});
     } catch (error) {
       setNotice({kind:"error",text:error instanceof Error ? error.message : "Could not rename this project."});
+      return;
+    }
+    setMenuId(null);
+    try {
+      await refresh();
+      setNotice({kind:"success",text:"Project renamed successfully."});
+    } catch {
+      setNotice({kind:"error",text:"Project was renamed and saved, but the dashboard could not refresh. Reload the page to update the list."});
     }
   }
   function blobToBase64(blob: Blob): Promise<string> {
