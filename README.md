@@ -29,7 +29,7 @@ NOVA Studio is a mobile-first authoring environment for creating native Android 
 - Enforce the project limits in the editor: 200 pages, 5000 components and 64 nesting levels, including drag-and-drop moves and subtree duplication, rather than waiting for save-time validation.
 - Adjust preview zoom.
 - Persistent light and dark workspace themes with a one-tap toggle in both the project dashboard and visual editor; the preference is stored locally in the browser, while the phone canvas retains the designed app screen appearance.
-- Accessible editor state: selected canvas elements expose pressed state, active pages expose current-page semantics, and save/notification messages are announced to assistive technology. Mobile notifications wrap long messages within the safe viewport.
+- Accessible interaction states: selected canvas elements expose pressed state, active pages expose current-page semantics, dashboard project menus expose menu semantics and expanded state, and save/notification messages are announced to assistive technology. The create-project surface exposes dialog semantics; mobile notifications wrap long messages within the safe viewport.
 - Mobile interaction polish: horizontally scrollable component/page strips, compact narrow-screen inspector layout, safe-area spacing, larger touch targets for page/history controls, visible keyboard focus rings and reduced-motion support. These responsive and accessibility styles are implemented but still require browser/device verification.
 - Undo and redo up to 100 project snapshots, with Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z shortcuts.
 - Automatically save editor changes to local IndexedDB after a short idle period, with a manual Save action retained.
