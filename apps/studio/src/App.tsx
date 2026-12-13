@@ -36,6 +36,29 @@ function App() {
     setProjects(items);
   }
   useEffect(() => { document.documentElement.dataset.theme = theme; try { localStorage.setItem("nova-theme", theme); } catch { /* Theme remains active for this session. */ } }, [theme]);
+  useEffect(() => {
+    if (!menuId) return;
+    const menu = document.querySelector<HTMLElement>(`[data-project-menu="${menuId}"]`);
+    menu?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Element && !target.closest(".card-menu-wrap")) setMenuId(null);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      setMenuId(null);
+      document.querySelectorAll<HTMLButtonElement>("[data-project-menu-trigger]").forEach(button => {
+        if (button.dataset.projectMenuTrigger === menuId) button.focus();
+      });
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [menuId]);
   useEffect(() => { refresh().then(() => setReady(true)).catch(e => { setNotice({kind:"error",text:e.message}); setReady(true); }); }, []);
   async function createProject() {
     if (createInFlightRef.current) return;
@@ -194,7 +217,7 @@ function App() {
         <div className="hero"><div><h1>Build something<br/><em>remarkable.</em></h1><p>Design, connect and build native Android experiences — all in one workspace.</p></div><div className="hero-orbit" aria-hidden="true"><div className="orbit-ring ring-one"/><div className="orbit-ring ring-two"/><div className="orbit-core"><Sparkles size={28}/></div><span className="orbit-dot dot-one"/><span className="orbit-dot dot-two"/></div></div>
         <div className="section-heading"><div><h2>Your projects <span className="count-pill">{projects.length}</span></h2><p>Your work is stored in this browser on this device.</p></div><button ref={createTriggerRef} className="primary-button" onClick={()=>setCreating(true)}><Plus size={17}/> New project</button></div>
         <div className="toolbar"><label className="search-field"><Search size={16}/><input id="project-search" aria-label="Search projects" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search projects…"/></label><button className="subtle-button" onClick={()=>importRef.current?.click()}><ArrowUpFromLine size={15}/> Import</button><input ref={importRef} hidden type="file" accept=".json,.nova.json,application/json" onChange={e=>importProject(e.target.files?.[0])}/></div>
-        {!ready ? <div className="empty-state"><div className="loading-mark"/></div> : visible.length ? <div className="project-grid">{visible.map((project,index)=><article className="project-card" key={project.id}><div className="card-top"><div className={index%2===0?"project-icon blue":"project-icon violet"}><Blocks size={20}/></div><div className="card-menu-wrap"><button className="more-button" aria-label={`Actions for ${project.name}`} aria-haspopup="menu" aria-expanded={menuId===project.id} onClick={()=>setMenuId(menuId===project.id?null:project.id)}><MoreHorizontal size={19}/></button>{menuId===project.id&&<div className="menu-popover" role="menu"><button role="menuitem" onClick={()=>renameProject(project)}>Rename</button><button role="menuitem" onClick={()=>exportProject(project)}>Export project</button><button role="menuitem" className="danger-action" onClick={()=>deleteProject(project)}><Trash2 size={14}/> Delete</button></div>}</div></div><h3>{project.name}</h3><p>Android · Jetpack Compose</p><div className="card-bottom"><span>Updated {new Date(project.updatedAt).toLocaleDateString()}</span><button className="open-button" aria-label={`Open ${project.name}`} onClick={()=>setActiveProject(project)}><ChevronRight size={17}/></button></div></article>)}</div> : <div className="empty-state"><div className="empty-icon"><Layers3 size={24}/></div><h3>{query?"No matching projects":"Your workspace is ready"}</h3><p>{query?"Try another project name.":"Create your first project or import an existing NOVA project file."}</p>{!query&&<button className="primary-button" onClick={()=>setCreating(true)}><Plus size={16}/> Create your first project</button>}</div>}
+        {!ready ? <div className="empty-state"><div className="loading-mark"/></div> : visible.length ? <div className="project-grid">{visible.map((project,index)=><article className="project-card" key={project.id}><div className="card-top"><div className={index%2===0?"project-icon blue":"project-icon violet"}><Blocks size={20}/></div><div className="card-menu-wrap"><button className="more-button" aria-label={`Actions for ${project.name}`} aria-haspopup="menu" aria-expanded={menuId===project.id} data-project-menu-trigger={project.id} onClick={()=>setMenuId(menuId===project.id?null:project.id)}><MoreHorizontal size={19}/></button>{menuId===project.id&&<div className="menu-popover" role="menu" data-project-menu={project.id}><button role="menuitem" onClick={()=>renameProject(project)}>Rename</button><button role="menuitem" onClick={()=>exportProject(project)}>Export project</button><button role="menuitem" className="danger-action" onClick={()=>deleteProject(project)}><Trash2 size={14}/> Delete</button></div>}</div></div><h3>{project.name}</h3><p>Android · Jetpack Compose</p><div className="card-bottom"><span>Updated {new Date(project.updatedAt).toLocaleDateString()}</span><button className="open-button" aria-label={`Open ${project.name}`} onClick={()=>setActiveProject(project)}><ChevronRight size={17}/></button></div></article>)}</div> : <div className="empty-state"><div className="empty-icon"><Layers3 size={24}/></div><h3>{query?"No matching projects":"Your workspace is ready"}</h3><p>{query?"Try another project name.":"Create your first project or import an existing NOVA project file."}</p>{!query&&<button className="primary-button" onClick={()=>setCreating(true)}><Plus size={16}/> Create your first project</button>}</div>}
         <div className="bottom-grid"><section className="feature-panel"><div className="feature-icon"><Sparkles size={18}/></div><div><span className="panel-kicker">THE NOVA WORKFLOW</span><h3>From first idea to native app.</h3><p>Build with a shared project model designed for visual editing and real Kotlin output.</p></div></section><section className="system-panel"><div className="system-title"><span>PLATFORM STATUS</span><span className="system-state"><i/> CORE FOUNDATION</span></div><div className="system-row"><Layers3 size={16}/><span>Local project storage</span><b className="state-ready"><Check size={12}/> Active</b></div><div className="system-row"><Code2 size={16}/><span>Kotlin generator</span><b>Planned</b></div></section></div>
         <footer><span>NOVA STUDIO <b>0.1.1 · CORE FOUNDATION</b></span><span>Designed for ideas without limits.</span></footer>
       </div>
