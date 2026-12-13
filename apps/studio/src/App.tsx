@@ -38,7 +38,7 @@ function App() {
   useEffect(() => { document.documentElement.dataset.theme = theme; try { localStorage.setItem("nova-theme", theme); } catch { /* Theme remains active for this session. */ } }, [theme]);
   useEffect(() => {
     if (!menuId) return;
-    const menu = document.querySelector<HTMLElement>(`[data-project-menu="${menuId}"]`);
+    const menu = Array.from(document.querySelectorAll<HTMLElement>("[data-project-menu]")).find(candidate => candidate.dataset.projectMenu === menuId);
     menu?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target;
