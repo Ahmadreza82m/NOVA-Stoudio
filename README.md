@@ -28,6 +28,7 @@ NOVA Studio is a mobile-first authoring environment for creating native Android 
 - Manage multiple pages: add, select, rename and delete, while preserving at least one page. Configure each screen's background color, content padding and vertical scrolling.
 - Enforce the project limits in the editor: 200 pages, 5000 components and 64 nesting levels, including drag-and-drop moves and subtree duplication, rather than waiting for save-time validation.
 - Adjust preview zoom.
+- Persistent light and dark workspace themes with a one-tap toggle in both the project dashboard and visual editor; the preference is stored locally in the browser, while the phone canvas retains the designed app screen appearance.
 - Mobile interaction polish: horizontally scrollable component/page strips, compact narrow-screen inspector layout, safe-area spacing, larger touch targets for page/history controls, visible keyboard focus rings and reduced-motion support. These responsive and accessibility styles are implemented but still require browser/device verification.
 - Undo and redo up to 100 project snapshots, with Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z shortcuts.
 - Automatically save editor changes to local IndexedDB after a short idle period, with a manual Save action retained.
@@ -37,7 +38,7 @@ NOVA Studio is a mobile-first authoring environment for creating native Android 
 
 ## Important limitations
 
-- The phone preview is a browser-rendered approximation, not an Android emulator or pixel-identical Compose renderer. The editor labels it as a browser preview. Page-level background, content padding and scrolling settings are stored in the project model for later native code generation.
+- Theme switching changes the NOVA authoring workspace only; it does not force a theme onto the app being designed. The phone preview is a browser-rendered approximation, not an Android emulator or pixel-identical Compose renderer. The editor labels it as a browser preview. Page-level background, content padding and scrolling settings are stored in the project model for later native code generation.
 - Drag-and-drop depends on browser support; touch users can reorder siblings with the inspector controls.
 - Component styling and layout options are still a limited first slice. Responsive constraints, advanced layout systems, full asset-library workflows, font-family selection, component variants and full navigation behavior are not complete.
 - Component edits are applied against the latest project revision to reduce stale-state overwrites during rapid interactions. Undo/redo history snapshots the latest project state. Saves are single-flight: concurrent save requests share one operation, and edits made during an in-flight save are persisted in a follow-up pass before the editor reports success. These flows and IndexedDB persistence are implemented in code but have not yet been verified through browser runtime tests.
