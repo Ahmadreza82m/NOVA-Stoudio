@@ -307,3 +307,8 @@ button:focus-visible,[role="button"]:focus-visible,input:focus-visible,textarea:
 @media(prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
 }
+
+
+/* A fixed device viewport makes the page's vertical-scroll setting meaningful. */
+.phone-screen{height:560px;min-height:0}
+.preview-content{min-height:0}
