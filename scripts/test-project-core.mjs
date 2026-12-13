@@ -80,4 +80,44 @@ assert.throws(() => core.parseProjectBundle(JSON.stringify({
 const legacyEnvelope = JSON.stringify({ format: "nova-studio-project", formatVersion: 1, project });
 assert.deepEqual(core.parseProjectBundle(legacyEnvelope).assets, [], "legacy bundles without an assets field should remain importable");
 
-console.log("NOVA Project Core checks passed (17 assertion groups).");
+
+const duplicatePageId = structuredClone(project);
+duplicatePageId.pages.push({ ...structuredClone(project.pages[0]), name: "Second", route: "/second" });
+assert.ok(core.validateProject(duplicatePageId).some(message => message.includes("Duplicate page ID")), "duplicate page IDs should be rejected");
+
+const tooManyPages = structuredClone(project);
+tooManyPages.pages = Array.from({ length: 201 }, (_, index) => ({
+  id: `page-${index}`, name: `Page ${index}`, route: index === 0 ? "/" : `/page-${index}`, components: []
+}));
+assert.ok(core.validateProject(tooManyPages).some(message => message.includes("between 1 and 200 pages")), "projects over the page limit should be rejected");
+
+const tooManyComponents = structuredClone(project);
+tooManyComponents.pages[0].components = Array.from({ length: 5001 }, (_, index) => ({
+  id: `component-${index}`, type: "text", props: {}
+}));
+assert.ok(core.validateProject(tooManyComponents).some(message => message.includes("more than 5000 components")), "projects over the component limit should be rejected");
+
+const tooDeep = structuredClone(project);
+let deepComponent = { id: "deep-0", type: "column", props: {} };
+for (let index = 1; index <= 66; index += 1) {
+  deepComponent = { id: `deep-${index}`, type: "column", props: {}, children: [deepComponent] };
+}
+tooDeep.pages[0].components = [deepComponent];
+assert.ok(core.validateProject(tooDeep).some(message => message.includes("nesting exceeds 64 levels")), "component trees deeper than 64 levels should be rejected");
+
+const invalidSdkRange = structuredClone(project);
+invalidSdkRange.app.minSdk = 36;
+invalidSdkRange.app.targetSdk = 35;
+assert.ok(core.validateProject(invalidSdkRange).some(message => message.includes("SDK range is invalid")), "inverted Android SDK ranges should be rejected");
+
+const invalidVersionCode = structuredClone(project);
+invalidVersionCode.app.versionCode = 0;
+assert.ok(core.validateProject(invalidVersionCode).some(message => message.includes("Version code")), "non-positive version codes should be rejected");
+
+const invalidTimestamp = structuredClone(project);
+invalidTimestamp.updatedAt = "not-a-date";
+assert.ok(core.validateProject(invalidTimestamp).some(message => message.includes("Update timestamp is invalid")), "invalid update timestamps should be rejected");
+
+assert.throws(() => core.parseProjectFile("{"), /not valid JSON/i, "malformed project JSON should produce a controlled import error");
+
+console.log("NOVA Project Core checks passed (25 assertion groups).");
