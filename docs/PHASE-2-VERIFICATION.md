@@ -10,7 +10,7 @@ This checklist is the acceptance gate for closing Phase 2. Source implementation
 - [ ] Reload the browser; confirm the project remains available.
 - [ ] Rename a project; confirm the new name survives reload.
 - [ ] Attempt to create or rename a project with more than 120 characters; confirm it is rejected with a clear message.
-- [ ] Simulate a local-storage failure during project creation and rename; confirm the dashboard shows an error and remains usable.
+- [ ] Simulate an IndexedDB open/transaction failure during project creation and rename; confirm the dashboard shows an error and remains usable.
 - [ ] Search for a project; confirm filtering and empty results behave correctly.
 - [ ] Delete a project; confirm it disappears and its unshared local assets are cleaned up.
 - [ ] Open the same workspace in two tabs; add an image in the editor without saving its project reference yet, refresh the dashboard in the other tab, and confirm the in-progress image is not deleted.
@@ -67,7 +67,10 @@ This checklist is the acceptance gate for closing Phase 2. Source implementation
 - [ ] Confirm theme controls expose clear accessible names for the destination theme.
 
 - [ ] Verify narrow Android viewport (320–360 CSS px), common phone width, tablet and desktop layouts.
-- [ ] Confirm no horizontal page overflow or clipped primary actions.
+- [ ] Confirm no horizontal page overflow or clipped primary actions at 320, 360, 390 and 430 CSS px widths.
+- [ ] At 320 CSS px, verify the editor title, theme/undo/redo/save controls, page actions and zoom controls remain reachable without horizontal scrolling.
+- [ ] At 320 CSS px, open the inspector for text, container and image components; verify all inputs, sliders, image actions and nested-add controls fit the viewport.
+- [ ] In both themes, verify disabled controls, missing-image placeholders, selected layer rows, focus rings and long notices remain distinguishable.
 - [ ] Confirm unfinished workspace destinations in the dashboard rail are disabled and clearly identified as unavailable, not clickable no-op controls.
 - [ ] Confirm the editor preview is clearly identified as a browser approximation rather than a live Android emulator.
 - [ ] Confirm page tabs, component library, layer tree and asset library can be reached by touch scrolling.
@@ -96,4 +99,4 @@ Record the browser/device, date, results and any reproducible defects before clo
 
 ## Current verification status
 
-The core verification suite and its package script are committed. The authoring workspace now supports persistent light/dark theme selection from both the dashboard and editor; theme preference is stored locally and does not alter the designed phone-screen appearance. The suite currently covers 25 assertion groups, including malformed imports, duplicate page/component/resource IDs, the 200-page, 5000-component and 64-level nesting limits, invalid SDK/version metadata, malformed routes/settings, unsupported image MIME types, malformed Base64 payloads and unreferenced bundled assets. The source changes, scripts and documentation have been re-fetched from GitHub and checked for the expected content. Dashboard refresh no longer performs a destructive orphan-asset sweep, avoiding cross-tab races with assets being added before their project reference is saved. Explicit project deletion still cleans up unshared assets. Export download URLs are retained for 30 seconds to better accommodate slower mobile download handling. The automated suite, workspace typecheck, production build, browser runtime and Android-device checks have not yet been executed in a verified environment. Phase 2 therefore remains **implemented but not yet verified/closed**.
+The core verification suite and its package script are committed. The authoring workspace now supports persistent light/dark theme selection from both the dashboard and editor; theme preference is stored locally and does not alter the designed phone-screen appearance. The suite currently covers 25 assertion groups, including malformed imports, duplicate page/component/resource IDs, the 200-page, 5000-component and 64-level nesting limits, invalid SDK/version metadata, malformed routes/settings, unsupported image MIME types, malformed Base64 payloads and unreferenced bundled assets. The source changes, scripts and documentation have been re-fetched from GitHub and checked for the expected content. Dashboard refresh no longer performs a destructive orphan-asset sweep, avoiding cross-tab races with assets being added before their project reference is saved. Explicit project deletion still cleans up unshared assets. Export download URLs are retained for 30 seconds to better accommodate slower mobile download handling. Additional narrow-screen safeguards now constrain editor panels and page actions, improve 320–360 CSS px toolbar behavior, and strengthen dark-theme asset/disabled-state contrast. These are source-level changes only; visual confirmation remains pending. The automated suite, workspace typecheck, production build, browser runtime and Android-device checks have not yet been executed in a verified environment. Phase 2 therefore remains **implemented but not yet verified/closed**.
