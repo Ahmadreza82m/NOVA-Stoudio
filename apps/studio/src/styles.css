@@ -272,3 +272,38 @@ button:focus-visible,[role="button"]:focus-visible,input:focus-visible,textarea:
 /* Notifications remain readable on narrow screens and long validation messages. */
 .editor-toast{box-sizing:border-box;max-width:min(520px,calc(100vw - 36px));}
 @media(max-width:650px){.editor-toast{left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));max-width:none;font-size:11px}}
+
+
+/* Final responsive and contrast safeguards for the mobile editor. */
+.editor-layout,.page-strip,.editor-topbar,.editor-heading{min-width:0}
+.editor-library,.editor-inspector,.editor-canvas-panel{min-width:0}
+.page-tabs,.component-library,.layer-tree,.asset-library-grid{min-width:0;overscroll-behavior-x:contain}
+.preview-node-wrap:focus-visible,.preview-element:focus-visible{outline:3px solid #7185df;outline-offset:3px}
+@media(max-width:650px){
+  .page-strip,.page-tabs,.page-actions{min-width:0}
+  .page-actions{flex-wrap:wrap;justify-content:flex-end}
+  .editor-heading,.editor-layout,.page-strip{max-width:100%;overflow-x:clip}
+  .editor-inspector{width:100%;overflow-wrap:anywhere}
+  .inspector-fields{min-width:0}
+  .asset-library-grid{width:100%}
+  .asset-library-item{min-width:0}
+  .editor-toast{max-width:calc(100vw - 20px)}
+}
+@media(max-width:360px){
+  .editor-project-title strong{max-width:23vw}
+  .save-state{display:none}
+  .editor-actions{gap:4px}
+  .editor-save{padding:8px}
+  .editor-topbar{gap:6px}
+  .canvas-toolbar{padding:0 10px}
+  .canvas-zoom{gap:4px}
+  .canvas-zoom input{width:42px}
+  .page-strip{gap:5px}
+  .page-actions button{padding:0 6px}
+}
+:root[data-theme="dark"] button:disabled{opacity:.42}
+:root[data-theme="dark"] .asset-library-actions button:last-child:not(:disabled){color:#efb9bd;border-color:#69444c}
+:root[data-theme="dark"] .asset-missing{background:#39282e;color:#efb9bd}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+}
