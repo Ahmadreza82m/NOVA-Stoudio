@@ -26,6 +26,7 @@ export default function LogicStudio({ project: initialProject, theme, onToggleTh
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(true);
   const [zoom, setZoom] = useState(100);
+  const revisionRef = useRef(0);
   const dragRef = useRef<{ id: string; x: number; y: number; originX: number; originY: number } | null>(null);
   const graph = useMemo(() => project.logicGraphs?.find(item => item.scope === "page" && item.pageId === activePageId) ?? null, [project.logicGraphs, activePageId]);
   const nodes = graph?.nodes ?? [];
@@ -52,6 +53,7 @@ export default function LogicStudio({ project: initialProject, theme, onToggleTh
       if (index >= 0) logicGraphs[index] = nextGraph; else logicGraphs.push(nextGraph);
       return { ...current, logicGraphs, updatedAt: new Date().toISOString() };
     });
+    revisionRef.current += 1;
     setSaved(false);
   }
   function addNode(item: typeof palette[number]) {
@@ -79,6 +81,7 @@ export default function LogicStudio({ project: initialProject, theme, onToggleTh
   useEffect(() => {
     if (saved) return;
     const timer = window.setTimeout(async () => {
+      const revision = revisionRef.current;
       setSaving(true);
       try {
         await projectRepository.save({ ...project, updatedAt: new Date().toISOString() });
