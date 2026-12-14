@@ -26,7 +26,7 @@ Important limitation: local browser storage is not cloud sync. Users should expo
 
 ## Not implemented yet
 - Advanced visual-design capabilities beyond the current first implementation slice: full design-token system, responsive constraint engine, component variants and complete asset/font workflows.
-- Logic graph editor and execution semantics.
+- Logic graph editor UI, node execution semantics and event/condition/action runtime. The first persisted graph data model is implemented: project/page/component scope, typed node categories, stable node/edge IDs, positions, config payloads, ports and endpoint/reference validation.
 - Data/backend connectors.
 - Advanced asset-library workflows and navigation editor (initial local image library management is implemented).
 - Kotlin/Compose generator and Android runtime template.
