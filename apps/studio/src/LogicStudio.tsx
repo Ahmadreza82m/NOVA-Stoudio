@@ -85,7 +85,8 @@ export default function LogicStudio({ project: initialProject, theme, onToggleTh
       setSaving(true);
       try {
         await projectRepository.save({ ...project, updatedAt: new Date().toISOString() });
-        if (revisionRef.current === revision) setSaved(true); else setSaved(false);\n        setNotice("Logic graph saved on this device.");
+        if (revisionRef.current === revision) setSaved(true); else setSaved(false);
+        setNotice("Logic graph saved on this device.");
       } catch (error) { setNotice(error instanceof Error ? error.message : "Could not save logic graph."); }
       finally { setSaving(false); }
     }, 700);
