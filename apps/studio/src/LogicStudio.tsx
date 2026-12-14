@@ -1,0 +1,138 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, Check, CircleDot, GitBranch, MousePointer2, Plus, Trash2, Workflow, X } from "lucide-react";
+import type { NovaLogicEdge, NovaLogicGraph, NovaLogicNode, NovaProject } from "@nova/project-core";
+import { projectRepository } from "./lib/projectRepository";
+
+type Props = { project: NovaProject; theme: "light" | "dark"; onToggleTheme: () => void; onBack: () => void };
+type Kind = NovaLogicNode["kind"];
+const uid = () => globalThis.crypto?.randomUUID?.() ?? `logic-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+const palette: { kind: Kind; label: string; type: string; tint: string }[] = [
+  { kind: "event", label: "Event", type: "event.screen_open", tint: "violet" },
+  { kind: "action", label: "Action", type: "action.show_message", tint: "blue" },
+  { kind: "condition", label: "Condition", type: "condition.compare", tint: "amber" },
+  { kind: "variable", label: "Variable", type: "variable.value", tint: "green" },
+  { kind: "function", label: "Function", type: "function.custom", tint: "pink" }
+];
+const newGraph = (pageId: string): NovaLogicGraph => ({ id: uid(), name: "Main flow", scope: "page", pageId, nodes: [], edges: [] });
+export default function LogicStudio({ project: initialProject, theme, onToggleTheme, onBack }: Props) {
+  const [project, setProject] = useState(initialProject);
+  const [activePageId, setActivePageId] = useState(initialProject.pages[0]?.id ?? "");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [connectMode, setConnectMode] = useState(false);
+  const [connectFrom, setConnectFrom] = useState<string | null>(null);
+  const [notice, setNotice] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(true);
+  const [zoom, setZoom] = useState(100);
+  const dragRef = useRef<{ id: string; x: number; y: number; originX: number; originY: number } | null>(null);
+  const graph = useMemo(() => project.logicGraphs?.find(item => item.scope === "page" && item.pageId === activePageId) ?? null, [project.logicGraphs, activePageId]);
+  const nodes = graph?.nodes ?? [];
+  const edges = graph?.edges ?? [];
+  const selected = nodes.find(node => node.id === selectedId) ?? null;
+  const validation = useMemo(() => {
+    const issues: string[] = [];
+    if (!graph) return issues;
+    if (nodes.length > 500) issues.push("Graph exceeds 500 nodes.");
+    if (edges.length > 1000) issues.push("Graph exceeds 1000 connections.");
+    const ids = new Set(nodes.map(node => node.id));
+    if (ids.size !== nodes.length) issues.push("Duplicate node IDs detected.");
+    const edgeIds = new Set(edges.map(edge => edge.id));
+    if (edgeIds.size !== edges.length) issues.push("Duplicate connection IDs detected.");
+    edges.forEach(edge => { if (!ids.has(edge.sourceNodeId) || !ids.has(edge.targetNodeId)) issues.push("A connection points to a missing node."); });
+    return issues;
+  }, [graph, nodes, edges]);
+  function updateGraph(change: (current: NovaLogicGraph) => NovaLogicGraph) {
+    setProject(current => {
+      const currentGraph = current.logicGraphs?.find(item => item.scope === "page" && item.pageId === activePageId) ?? newGraph(activePageId);
+      const nextGraph = change(currentGraph);
+      const logicGraphs = current.logicGraphs ? [...current.logicGraphs] : [];
+      const index = logicGraphs.findIndex(item => item.id === currentGraph.id);
+      if (index >= 0) logicGraphs[index] = nextGraph; else logicGraphs.push(nextGraph);
+      return { ...current, logicGraphs, updatedAt: new Date().toISOString() };
+    });
+    setSaved(false);
+  }
+  function addNode(item: typeof palette[number]) {
+    const node: NovaLogicNode = { id: uid(), kind: item.kind, type: item.type, label: item.label === "Event" ? "Screen opened" : item.label === "Action" ? "Show message" : item.label, position: { x: 90 + (nodes.length % 3) * 280, y: 90 + Math.floor(nodes.length / 3) * 180 }, config: {} };
+    updateGraph(current => ({ ...current, nodes: [...current.nodes, node] }));
+    setSelectedId(node.id);
+    setNotice(`${item.label} node added.`);
+  }
+  function tapNode(id: string) {
+    if (!connectMode) { setSelectedId(id); return; }
+    if (!connectFrom) { setConnectFrom(id); setSelectedId(id); setNotice("Now tap the destination node."); return; }
+    if (connectFrom === id) { setNotice("Choose a different destination."); return; }
+    if (edges.some(edge => edge.sourceNodeId === connectFrom && edge.targetNodeId === id)) { setNotice("These nodes are already connected."); return; }
+    const edge: NovaLogicEdge = { id: uid(), sourceNodeId: connectFrom, targetNodeId: id, sourcePort: "next", targetPort: "input" };
+    updateGraph(current => ({ ...current, edges: [...current.edges, edge] }));
+    setConnectFrom(null); setConnectMode(false); setNotice("Connection created.");
+  }
+  function removeNode(id: string) {
+    updateGraph(current => ({ ...current, nodes: current.nodes.filter(node => node.id !== id), edges: current.edges.filter(edge => edge.sourceNodeId !== id && edge.targetNodeId !== id) }));
+    setSelectedId(null);
+  }
+  function moveNode(id: string, x: number, y: number) {
+    updateGraph(current => ({ ...current, nodes: current.nodes.map(node => node.id === id ? { ...node, position: { x: Math.max(0, Math.min(3000, x)), y: Math.max(0, Math.min(2000, y)) } } : node) }));
+  }
+  useEffect(() => {
+    if (saved) return;
+    const timer = window.setTimeout(async () => {
+      setSaving(true);
+      try {
+        await projectRepository.save({ ...project, updatedAt: new Date().toISOString() });
+        setSaved(true); setNotice("Logic graph saved on this device.");
+      } catch (error) { setNotice(error instanceof Error ? error.message : "Could not save logic graph."); }
+      finally { setSaving(false); }
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [project, saved]);
+  useEffect(() => () => { if (dragRef.current) dragRef.current = null; }, []);
+  const pageName = project.pages.find(page => page.id === activePageId)?.name ?? "Page";
+  return <main className="editor-shell logic-shell">
+    <header className="editor-topbar">
+      <button className="editor-back" onClick={onBack} aria-label="Back to projects"><ArrowLeft size={18}/></button>
+      <div className="editor-project-title"><span className="editor-brand">NOVA <b>STUDIO</b></span><i/><strong>{project.name}</strong></div>
+      <div className="editor-actions"><button className="history-button theme-toggle" onClick={onToggleTheme} aria-label="Toggle theme">{theme === "dark" ? "☀" : "☾"}</button><span className={saved ? "save-state" : "save-state unsaved"} role="status">{saved ? <Check size={13}/> : null}{saving ? "Saving…" : saved ? "Saved" : "Unsaved"}</span></div>
+    </header>
+    <div className="editor-heading"><div><span className="editor-kicker">LOGIC STUDIO / GRAPH EDITOR</span><h1>Visual logic</h1><p>Arrange nodes and connect their flow. Tap Connect, then select a source and destination.</p></div><div className="device-chip"><Workflow size={15}/> {pageName} · Graph</div></div>
+    <div className="logic-toolbar">
+      <div className="logic-page-select"><label htmlFor="logic-page">Scope</label><select id="logic-page" value={activePageId} onChange={event => { setActivePageId(event.target.value); setSelectedId(null); setConnectFrom(null); setConnectMode(false); }} >{project.pages.map(page => <option key={page.id} value={page.id}>{page.name}</option>)}</select></div>
+      <button className={connectMode ? "logic-connect active" : "logic-connect"} onClick={() => { setConnectMode(value => !value); setConnectFrom(null); setNotice(connectMode ? "Connection mode closed." : "Tap a source node, then a destination."); }}><GitBranch size={15}/>{connectMode ? "Cancel connect" : "Connect nodes"}</button>
+      <div className="logic-zoom"><button onClick={() => setZoom(value => Math.max(60, value - 10))}>−</button><span>{zoom}%</span><button onClick={() => setZoom(value => Math.min(140, value + 10))}>+</button></div>
+    </div>
+    <div className="logic-workspace">
+      <aside className="logic-library">
+        <span className="editor-kicker">NODE LIBRARY</span><h3>Add a node</h3>
+        {palette.map(item => <button key={item.kind} className={`logic-library-item ${item.tint}`} disabled={nodes.length >= 500} onClick={() => addNode(item)}><span className="logic-library-symbol">{item.label.slice(0,1)}</span><span><b>{item.label}</b><small>{item.type}</small></span><Plus size={15}/></button>)}
+        <div className="logic-library-note">Nodes are stored in the project and remain editable after reopening.</div>
+      </aside>
+      <section className="logic-canvas-wrap">
+        <div className="logic-canvas-scroll">
+          <div className="logic-canvas" style={{ width: 1200 * zoom / 100, height: 900 * zoom / 100 }}>
+            <div className="logic-canvas-inner" style={{ width: 1200, height: 900, transform: `scale(${zoom / 100})`, transformOrigin: "top left" }}>
+              <svg className="logic-edges" width="1200" height="900" aria-hidden="true">
+                {edges.map(edge => {
+                  const from = nodes.find(node => node.id === edge.sourceNodeId), to = nodes.find(node => node.id === edge.targetNodeId);
+                  if (!from || !to) return null;
+                  const x1 = from.position.x + 190, y1 = from.position.y + 70, x2 = to.position.x, y2 = to.position.y + 70, curve = Math.max(55, Math.abs(x2 - x1) / 2);
+                  return <g key={edge.id}><path d={`M ${x1} ${y1} C ${x1 + curve} ${y1}, ${x2 - curve} ${y2}, ${x2} ${y2}`} fill="none" stroke="#7d8ee5" strokeWidth="2.5"/><circle cx={x2} cy={y2} r="4" fill="#7d8ee5"/></g>;
+                })}
+              </svg>
+              {nodes.map(node => <article key={node.id} className={`logic-node ${node.kind} ${selectedId === node.id ? "selected" : ""} ${connectFrom === node.id ? "connect-source" : ""}`} style={{ left: node.position.x, top: node.position.y }} onClick={() => tapNode(node.id)} onPointerDown={event => { if (connectMode) return; event.stopPropagation(); const rect = event.currentTarget.parentElement?.getBoundingClientRect(); if (!rect) return; dragRef.current = { id: node.id, x: event.clientX, y: event.clientY, originX: node.position.x, originY: node.position.y }; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={event => { const drag = dragRef.current; if (!drag || drag.id !== node.id || connectMode) return; const dx = (event.clientX - drag.x) / (zoom / 100), dy = (event.clientY - drag.y) / (zoom / 100); moveNode(node.id, drag.originX + dx, drag.originY + dy); drag.x = event.clientX; drag.y = event.clientY; drag.originX = node.position.x + dx; drag.originY = node.position.y + dy; }} onPointerUp={() => { dragRef.current = null; }}>
+                <div className="logic-node-head"><span className="logic-node-kind">{node.kind}</span><span className="logic-node-port in"/><span className="logic-node-port out"/></div><b>{node.label}</b><small>{node.type}</small><div className="logic-node-foot"><span>INPUT</span><span>OUTPUT</span></div>
+              </article>)}
+              {!nodes.length && <div className="logic-empty"><Workflow size={28}/><b>Your logic canvas is empty</b><span>Add an Event node to begin building a flow.</span></div>}
+            </div>
+          </div>
+        </div>
+        <div className="logic-canvas-status"><span><i/> {nodes.length} nodes</span><span>{edges.length} connections</span><span>{connectMode ? connectFrom ? "Choose destination…" : "Choose source…" : "Drag nodes to arrange"}</span></div>
+      </section>
+      <aside className="logic-inspector">
+        <span className="editor-kicker">INSPECTOR</span><h3>{selected ? "Node properties" : "Graph overview"}</h3>
+        {selected ? <><label>Node label</label><input value={selected.label} maxLength={120} onChange={event => updateGraph(current => ({ ...current, nodes: current.nodes.map(node => node.id === selected.id ? { ...node, label: event.target.value } : node) }))}/><label>Node type</label><input value={selected.type} onChange={event => updateGraph(current => ({ ...current, nodes: current.nodes.map(node => node.id === selected.id ? { ...node, type: event.target.value } : node) }))}/><label>Node category</label><div className="logic-kind-chip">{selected.kind}</div><label>Position</label><div className="logic-position">{Math.round(selected.position.x)} × {Math.round(selected.position.y)}</div><button className="logic-delete" onClick={() => removeNode(selected.id)}><Trash2 size={14}/> Delete node</button></> : <><p className="logic-inspector-copy">Select a node to edit its properties. Connect nodes to define the graph structure.</p><div className="logic-stat"><b>{nodes.length}</b><span>Nodes</span></div><div className="logic-stat"><b>{edges.length}</b><span>Connections</span></div></>}
+        <div className={validation.length ? "logic-validation invalid" : "logic-validation"}><span>{validation.length ? <X size={14}/> : <Check size={14}/>} {validation.length ? "Graph needs attention" : "Graph structure valid"}</span>{validation.map((issue,index) => <small key={index}>{issue}</small>)}</div>
+      </aside>
+    </div>
+    {notice && <div className="editor-toast" role="status" aria-live="polite"><CircleDot size={15}/><span>{notice}</span><button onClick={() => setNotice("")} aria-label="Dismiss notification">×</button></div>}
+  </main>;
+}
