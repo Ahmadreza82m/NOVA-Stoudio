@@ -120,4 +120,32 @@ assert.ok(core.validateProject(invalidTimestamp).some(message => message.include
 
 assert.throws(() => core.parseProjectFile("{"), /not valid JSON/i, "malformed project JSON should produce a controlled import error");
 
-console.log("NOVA Project Core checks passed (25 assertion groups).");
+
+const logicProject = structuredClone(project);
+logicProject.logicGraphs = [{
+  id: "graph-main", name: "Main flow", scope: "page", pageId: logicProject.pages[0].id,
+  nodes: [
+    { id: "node-event", kind: "event", type: "screen.open", label: "Screen opened", position: { x: 80, y: 120 }, config: {} },
+    { id: "node-action", kind: "action", type: "ui.showToast", label: "Show message", position: { x: 360, y: 120 }, config: { message: "Welcome" } }
+  ],
+  edges: [{ id: "edge-1", sourceNodeId: "node-event", targetNodeId: "node-action", sourcePort: "next", targetPort: "input" }]
+}];
+assert.deepEqual(core.validateProject(logicProject), [], "valid page-scoped logic graphs should pass validation");
+assert.deepEqual(core.parseProjectFile(core.serializeProject(logicProject)), logicProject, "logic graphs should survive project serialization");
+const duplicateLogicNode = structuredClone(logicProject);
+duplicateLogicNode.logicGraphs[0].nodes[1].id = "node-event";
+assert.ok(core.validateProject(duplicateLogicNode).some(message => message.includes("duplicate node ID")), "duplicate logic node IDs should be rejected");
+const danglingLogicEdge = structuredClone(logicProject);
+danglingLogicEdge.logicGraphs[0].edges[0].targetNodeId = "missing-node";
+assert.ok(core.validateProject(danglingLogicEdge).some(message => message.includes("connection to a missing node")), "logic connections to missing nodes should be rejected");
+const missingLogicPage = structuredClone(logicProject);
+missingLogicPage.logicGraphs[0].pageId = "missing-page";
+assert.ok(core.validateProject(missingLogicPage).some(message => message.includes("references a missing page")), "page-scoped graphs must reference an existing page");
+const invalidLogicPosition = structuredClone(logicProject);
+invalidLogicPosition.logicGraphs[0].nodes[0].position.x = Number.NaN;
+assert.ok(core.validateProject(invalidLogicPosition).some(message => message.includes("node 1 is invalid")), "non-finite graph coordinates should be rejected");
+const oversizedLogicGraph = structuredClone(logicProject);
+oversizedLogicGraph.logicGraphs[0].nodes = Array.from({ length: 501 }, (_, index) => ({ id: `logic-node-${index}`, kind: "action", type: "test.action", label: "Action", position: { x: 0, y: 0 }, config: {} }));
+assert.ok(core.validateProject(oversizedLogicGraph).some(message => message.includes("exceeds 500 nodes")), "logic graphs over the node limit should be rejected");
+
+console.log("NOVA Project Core checks passed (31 assertion groups).");
