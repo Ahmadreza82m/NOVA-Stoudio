@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Columns2, Copy, Eye, Image, Info, Layers3, LayoutGrid, Moon, MousePointer2, Plus, Save, Smartphone, Sun, Trash2, Type, RectangleHorizontal, Undo2, Redo2 } from "lucide-react";
+import { ArrowLeft, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Columns2, Copy, Eye, Image, Info, Layers3, LayoutGrid, Moon, MousePointer2, Plus, Save, Smartphone, Sun, Trash2, Type, RectangleHorizontal, Undo2, Redo2, Workflow } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import type { NovaComponent, NovaProject } from "@nova/project-core";
 import { assetRepository, projectRepository } from "./lib/projectRepository";
