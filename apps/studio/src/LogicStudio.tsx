@@ -63,8 +63,8 @@ export default function LogicStudio({ project: initialProject, theme, onToggleTh
     setNotice(`${item.label} node added.`);
   }
   function tapNode(id: string) {
-    if (!connectMode) { setSelectedId(id); return; }
-    if (!connectFrom) { setConnectFrom(id); setSelectedId(id); setNotice("Now tap the destination node."); return; }
+    if (!connectMode) { setSelectedId(id); setSelectedEdgeId(null); return; }
+    if (!connectFrom) { setConnectFrom(id); setSelectedId(id); setSelectedEdgeId(null); setNotice("Now tap the destination node."); return; }
     if (connectFrom === id) { setNotice("Choose a different destination."); return; }
     if (edges.some(edge => edge.sourceNodeId === connectFrom && edge.targetNodeId === id)) { setNotice("These nodes are already connected."); return; }
     const edge: NovaLogicEdge = { id: uid(), sourceNodeId: connectFrom, targetNodeId: id, sourcePort: "next", targetPort: "input" };
