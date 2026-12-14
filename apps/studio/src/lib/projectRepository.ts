@@ -67,6 +67,7 @@ async function withStore<T>(mode: IDBTransactionMode, action: (store: IDBObjectS
   });
 }
 export const projectRepository = {
+  get: (id: string) => withStore<NovaProject | undefined>("readonly", store => store.get(id)),
   list: () => withStore<NovaProject[]>("readonly", store => store.getAll()).then(items => items.sort((a,b) => b.updatedAt.localeCompare(a.updatedAt))),
   save: (project: NovaProject) => withStore<IDBValidKey>("readwrite", store => store.put(project)).then(() => project),
   remove: (id: string) => withStore<undefined>("readwrite", store => store.delete(id))
