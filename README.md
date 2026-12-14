@@ -12,7 +12,16 @@ NOVA Studio is a mobile-first authoring environment for creating native Android 
 - Shared TypeScript project model with validation for metadata, Android package/version settings, page IDs/routes, resource records and component-to-image references.
 - Import validation applies bounded limits to project pages, resources, component count and nesting depth, and rejects malformed version strings and invalid route characters.
 
-\n### Logic Studio — visual graph foundation\n- Open Logic Studio from the Visual Design Studio toolbar.\n- Create page-scoped Event, Action, Condition, Variable and Function nodes.\n- Arrange nodes with touch or pointer dragging; connect a source to a destination using Connect nodes mode.\n- Select and edit node labels/types, remove nodes or connections, and adjust canvas zoom.\n- Graph structure is stored in the shared project document and automatically saved to IndexedDB.\n- This stage authors graph structure only; it does not execute logic or yet bind events to visual components.\n\n### Visual Design Studio — first implementation slice
+
+### Logic Studio — visual graph foundation
+- Open Logic Studio from the Visual Design Studio toolbar.
+- Create page-scoped Event, Action, Condition, Variable and Function nodes.
+- Arrange nodes with touch or pointer dragging; connect a source to a destination using Connect nodes mode.
+- Select and edit node labels/types, remove nodes or connections, and adjust canvas zoom.
+- Graph structure is stored in the shared project document and automatically saved to IndexedDB.
+- This stage authors graph structure only; it does not execute logic or yet bind events to visual components.
+
+### Visual Design Studio — first implementation slice
 - Open a saved project in a phone-oriented visual editor.
 - Add Text, Button, Card, Column, Row, Image and Spacer components.
 - Edit available content, colors, backgrounds, font size and weight, line height, letter spacing, italic/underline/strike styling, padding, radius, fill/percent/fit width modes, height, border width/color, opacity, shadow presets, accessibility labels and text alignment.
