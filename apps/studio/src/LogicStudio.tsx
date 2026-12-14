@@ -15,7 +15,7 @@ const palette: { kind: Kind; label: string; type: string; tint: string }[] = [
 ];
 const newGraph = (pageId: string): NovaLogicGraph => ({ id: uid(), name: "Main flow", scope: "page", pageId, nodes: [], edges: [] });
 export default function LogicStudio({ project: initialProject, theme, onToggleTheme, onBack }: Props) {
-  const [project, setProject] = useState(initialProject);
+  const [project, setProject] = useState(initialProject);\n  useEffect(() => { let active = true; void projectRepository.get(initialProject.id).then(latest => { if (active && latest) setProject(latest); }).catch(error => { if (active) setNotice(error instanceof Error ? error.message : "Could not load the latest project."); }); return () => { active = false; }; }, [initialProject.id]);
   const [activePageId, setActivePageId] = useState(initialProject.pages[0]?.id ?? "");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [connectMode, setConnectMode] = useState(false);
