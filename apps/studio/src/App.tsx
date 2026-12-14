@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowDownToLine, ArrowUpFromLine, Blocks, Check, ChevronRight, Code2, FolderKanban, Layers3, MoreHorizontal, Moon, Plus, Search, Settings2, Sparkles, Sun, Trash2, Workflow, X } from "lucide-react";
 import { createEmptyProject, parseProjectBundle, serializeProjectBundle, type NovaProject, type NovaComponent } from "@nova/project-core";
 import { assetRepository, projectRepository } from "./lib/projectRepository";
-import VisualEditor from "./VisualEditor";
+import VisualEditor from "./VisualEditor";\nimport LogicStudio from "./LogicStudio";
 
 type Notice = { kind: "success" | "error"; text: string };
 function App() {
   const [theme, setTheme] = useState<"light" | "dark">(() => { try { return localStorage.getItem("nova-theme") === "dark" ? "dark" : "light"; } catch { return "light"; } });
   const [projects, setProjects] = useState<NovaProject[]>([]);
-  const [activeProject, setActiveProject] = useState<NovaProject | null>(null);
+  const [activeProject, setActiveProject] = useState<NovaProject | null>(null);\n  const [activeStudio, setActiveStudio] = useState<"design" | "logic">("design");
   const [ready, setReady] = useState(false);
   const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
@@ -217,7 +217,7 @@ function App() {
     if (importRef.current) importRef.current.value="";
   }
   const visible = projects.filter(p => p.name.toLowerCase().includes(query.toLowerCase()));
-  if (activeProject) return <VisualEditor project={activeProject} theme={theme} onToggleTheme={() => setTheme(value => value === "dark" ? "light" : "dark")} onBack={() => { setActiveProject(null); void refresh(); }} />;
+  if (activeProject && activeStudio === "logic") return <LogicStudio key={activeProject.id} project={activeProject} theme={theme} onToggleTheme={() => setTheme(value => value === "dark" ? "light" : "dark")} onBack={() => { void projectRepository.get(activeProject.id).then(latest => { if (latest) setActiveProject(latest); setActiveStudio("design"); }).catch(() => setActiveStudio("design")); }} />;\n  if (activeProject) return <VisualEditor key={activeProject.updatedAt} project={activeProject} theme={theme} onToggleTheme={() => setTheme(value => value === "dark" ? "light" : "dark")} onOpenLogic={() => setActiveStudio("logic")} onBack={() => { setActiveProject(null); setActiveStudio("design"); void refresh(); }} />;
   return <main className="shell">
     <aside className="rail"><div className="brand-mark">N</div><button className="rail-button active" aria-label="Projects"><FolderKanban size={19}/></button><button className="rail-button" aria-label="Design studio — coming in a later phase" title="Design studio — coming in a later phase" disabled><Layers3 size={19}/></button><button className="rail-button" aria-label="Logic studio — coming in a later phase" title="Logic studio — coming in a later phase" disabled><Workflow size={19}/></button><button className="rail-button" aria-label="Code — coming in a later phase" title="Code — coming in a later phase" disabled><Code2 size={19}/></button><div className="rail-spacer"/><button className="rail-button" aria-label="Settings — not available yet" title="Settings — not available yet" disabled><Settings2 size={19}/></button><div className="avatar">AR</div></aside>
     <section className="workspace">
