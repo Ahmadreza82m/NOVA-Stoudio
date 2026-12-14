@@ -74,6 +74,13 @@ export default function LogicStudio({ project: initialProject, theme, onToggleTh
   function removeNode(id: string) {
     updateGraph(current => ({ ...current, nodes: current.nodes.filter(node => node.id !== id), edges: current.edges.filter(edge => edge.sourceNodeId !== id && edge.targetNodeId !== id) }));
     setSelectedId(null);
+    setSelectedEdgeId(null);
+    if (connectFrom === id) { setConnectFrom(null); setConnectMode(false); }
+  }
+  function removeEdge(id: string) {
+    updateGraph(current => ({ ...current, edges: current.edges.filter(edge => edge.id !== id) }));
+    setSelectedEdgeId(null);
+    setNotice("Connection deleted.");
   }
   function moveNode(id: string, x: number, y: number) {
     updateGraph(current => ({ ...current, nodes: current.nodes.map(node => node.id === id ? { ...node, position: { x: Math.max(0, Math.min(3000, x)), y: Math.max(0, Math.min(2000, y)) } } : node) }));
