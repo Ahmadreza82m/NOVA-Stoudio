@@ -312,3 +312,46 @@ button:focus-visible,[role="button"]:focus-visible,input:focus-visible,textarea:
 /* A fixed device viewport makes the page's vertical-scroll setting meaningful. */
 .phone-screen{height:560px;min-height:0}
 .preview-content{min-height:0}
+
+/* Logic Studio — touch-first node graph workspace */
+.logic-open-button{display:flex;align-items:center;gap:6px;border:1px solid #6878bd;background:linear-gradient(135deg,#35446d,#5968a5);color:#fff;border-radius:9px;padding:8px 12px;font-size:12px;font-weight:700;cursor:pointer}
+.logic-toolbar{display:flex;align-items:center;gap:12px;padding:12px 20px;border-bottom:1px solid var(--line,#e6e9f0);background:var(--panel,#fff);flex-wrap:wrap}
+.logic-page-select{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted,#7b8498)}
+.logic-page-select select{border:1px solid var(--line,#e1e5ed);border-radius:8px;padding:8px 10px;background:var(--surface,#f8f9fc);color:var(--text,#263149);max-width:180px}
+.logic-connect,.logic-zoom button{border:1px solid var(--line,#dfe3ed);background:var(--surface,#f8f9fc);color:var(--text,#34405b);border-radius:8px;padding:8px 11px;font-size:11px;font-weight:700;display:flex;align-items:center;gap:6px;cursor:pointer}
+.logic-connect.active{background:#e9edff;border-color:#8494df;color:#4055ae}
+.logic-zoom{margin-left:auto;display:flex;align-items:center;gap:8px;color:var(--muted,#7b8498);font-size:11px}.logic-zoom button{padding:6px 10px}
+.logic-workspace{display:grid;grid-template-columns:210px minmax(0,1fr) 230px;min-height:calc(100vh - 180px);background:var(--workspace,#f2f4f9)}
+.logic-library,.logic-inspector{padding:18px 14px;background:var(--panel,#fff);min-width:0;overflow:auto}
+.logic-library{border-right:1px solid var(--line,#e5e8ef)}.logic-inspector{border-left:1px solid var(--line,#e5e8ef)}
+.logic-library h3,.logic-inspector h3{font-size:14px;margin:8px 0 16px;color:var(--text,#27324a)}
+.logic-library-item{width:100%;display:flex;align-items:center;gap:9px;text-align:left;border:1px solid var(--line,#e7eaf1);border-radius:10px;background:var(--surface,#fafbfe);padding:10px 8px;margin:7px 0;color:var(--text,#34405b);cursor:pointer}
+.logic-library-item:disabled{opacity:.4;cursor:not-allowed}.logic-library-item>span:nth-child(2){display:grid;gap:3px;flex:1;min-width:0}.logic-library-item b{font-size:11px}.logic-library-item small{font-size:9px;color:var(--muted,#8991a2);overflow-wrap:anywhere}
+.logic-library-symbol{width:27px;height:27px;border-radius:8px;display:grid;place-items:center;font-size:12px;font-weight:800;background:#eceeff;color:#5968bb}
+.logic-library-item.green .logic-library-symbol{background:#e3f5ed;color:#27865f}.logic-library-item.amber .logic-library-symbol{background:#fff2d9;color:#b47a1d}.logic-library-item.pink .logic-library-symbol{background:#f9e8f2;color:#b44c85}
+.logic-library-note,.logic-inspector-copy{font-size:10px;line-height:1.6;color:var(--muted,#8790a3);margin-top:20px}
+.logic-canvas-wrap{min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.logic-canvas-scroll{overflow:auto;min-height:520px;flex:1;background-color:#f6f7fb;background-image:radial-gradient(#d7dce8 1px,transparent 1px);background-size:20px 20px;touch-action:pan-x pan-y}
+.logic-canvas{position:relative}.logic-canvas-inner{position:relative}.logic-edges{position:absolute;inset:0;overflow:visible;pointer-events:none}
+.logic-node{position:absolute;width:190px;min-height:126px;border:1px solid #dfe3ed;border-radius:12px;background:#fff;box-shadow:0 7px 22px #26334c14;padding:12px 13px;cursor:grab;touch-action:none;user-select:none;z-index:2;color:#263149}
+.logic-node:active{cursor:grabbing}.logic-node.selected{border:2px solid #7889dd;box-shadow:0 0 0 4px #7889dd22,0 8px 24px #26334c18}.logic-node.connect-source{border:2px solid #36a47b;box-shadow:0 0 0 4px #36a47b25}
+.logic-node-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.logic-node-kind{font-size:9px;text-transform:uppercase;letter-spacing:.1em;font-weight:800;color:#6877bf}.logic-node.action .logic-node-kind{color:#4b83bd}.logic-node.condition .logic-node-kind{color:#bd8a34}.logic-node.variable .logic-node-kind{color:#32916b}.logic-node.function .logic-node-kind{color:#b45d91}
+.logic-node>b{display:block;font-size:12px;margin-bottom:6px}.logic-node>small{font-size:9px;color:#929bad}.logic-node-foot{display:flex;justify-content:space-between;border-top:1px solid #edf0f5;padding-top:9px;margin-top:12px;font-size:8px;letter-spacing:.08em;color:#9aa2b2}
+.logic-node-port{width:9px;height:9px;border-radius:50%;background:#fff;border:2px solid #8997dc;position:absolute;top:66px}.logic-node-port.in{left:-6px}.logic-node-port.out{right:-6px}
+.logic-empty{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:10px;color:#8b95aa;text-align:center;width:240px}.logic-empty b{font-size:13px;color:#59647b}.logic-empty span{font-size:10px}
+.logic-canvas-status{display:flex;justify-content:space-between;gap:10px;padding:10px 14px;border-top:1px solid var(--line,#e5e8ef);background:var(--panel,#fff);font-size:9px;color:var(--muted,#7f899e);flex-wrap:wrap}
+.logic-canvas-status i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#42a77c;margin-right:5px}
+.logic-inspector label{display:block;font-size:10px;color:var(--muted,#7f899e);margin:14px 0 6px}.logic-inspector input{box-sizing:border-box;width:100%;border:1px solid var(--line,#e1e5ed);border-radius:8px;padding:9px;background:var(--surface,#fafbfe);color:var(--text,#29344b);font-size:11px}
+.logic-kind-chip,.logic-position{border-radius:8px;background:var(--surface,#f5f6fa);padding:9px;font-size:11px;color:var(--text,#3c4860);text-transform:capitalize}
+.logic-delete{margin-top:18px;border:1px solid #efcfd2;color:#b74e59;background:#fff7f7;border-radius:8px;padding:9px 11px;display:flex;align-items:center;gap:7px;font-size:10px;cursor:pointer}
+.logic-stat{display:flex;align-items:center;justify-content:space-between;padding:11px 10px;margin:7px 0;border-radius:9px;background:var(--surface,#f7f8fb);font-size:10px;color:var(--muted,#8991a2)}.logic-stat b{font-size:18px;color:var(--text,#303c55)}
+.logic-validation{margin-top:20px;padding:10px;border-radius:9px;background:#eaf6ef;color:#32805a;font-size:10px}.logic-validation>span{display:flex;align-items:center;gap:6px;font-weight:700}.logic-validation.invalid{background:#fff0f0;color:#b54c56}.logic-validation small{display:block;margin-top:7px;line-height:1.4}
+:root[data-theme="dark"] .logic-toolbar,:root[data-theme="dark"] .logic-library,:root[data-theme="dark"] .logic-inspector,:root[data-theme="dark"] .logic-canvas-status{background:#202634;border-color:#343d50}
+:root[data-theme="dark"] .logic-workspace{background:#171d29}
+:root[data-theme="dark"] .logic-library-item,:root[data-theme="dark"] .logic-page-select select,:root[data-theme="dark"] .logic-inspector input,:root[data-theme="dark"] .logic-kind-chip,:root[data-theme="dark"] .logic-position,:root[data-theme="dark"] .logic-stat{background:#293244;border-color:#3a455b;color:#e3e8f3}
+:root[data-theme="dark"] .logic-canvas-scroll{background-color:#1b2230;background-image:radial-gradient(#3a4558 1px,transparent 1px)}
+:root[data-theme="dark"] .logic-node{background:#293244;border-color:#46516a;color:#e6eaf3}
+:root[data-theme="dark"] .logic-node-foot{border-color:#3c4659}
+:root[data-theme="dark"] .logic-empty b{color:#d2d9e8}
+@media(max-width:900px){.logic-workspace{grid-template-columns:170px minmax(0,1fr)}.logic-inspector{grid-column:1/-1;border-left:0;border-top:1px solid var(--line,#e5e8ef);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}.logic-inspector>.editor-kicker,.logic-inspector>h3,.logic-validation{grid-column:1/-1}.logic-inspector h3{margin-bottom:4px}}
+@media(max-width:600px){.logic-workspace{display:flex;flex-direction:column}.logic-library{border-right:0;border-bottom:1px solid var(--line,#e5e8ef);padding:12px;display:flex;align-items:center;gap:7px;overflow-x:auto}.logic-library>.editor-kicker,.logic-library h3,.logic-library-note{display:none}.logic-library-item{min-width:125px;width:125px;margin:0;padding:8px}.logic-canvas-scroll{min-height:480px}.logic-inspector{display:block;border-top:1px solid var(--line,#e5e8ef);padding:14px}.logic-toolbar{padding:9px 12px}.logic-toolbar .logic-zoom{margin-left:auto}.logic-canvas-status{font-size:8px}.logic-open-button{padding:7px 9px}}
