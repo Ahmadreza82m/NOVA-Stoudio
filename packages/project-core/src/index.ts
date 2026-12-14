@@ -7,12 +7,38 @@ export interface NovaProject {
   target: ProjectTarget;
   app: { packageName: string; versionName: string; versionCode: number; minSdk: number; targetSdk: number };
   pages: NovaPage[];
+  logicGraphs?: NovaLogicGraph[];
   resources: NovaResource[];
   createdAt: string;
   updatedAt: string;
 }
 export interface NovaPage { id: string; name: string; route: string; components: NovaComponent[]; settings?: { backgroundColor?: string; contentPadding?: number; scrollable?: boolean } }
 export interface NovaComponent { id: string; type: string; props: Record<string, unknown>; children?: NovaComponent[] }
+export type LogicNodeKind = "event" | "action" | "condition" | "variable" | "function" | "input" | "output";
+export interface NovaLogicNode {
+  id: string;
+  kind: LogicNodeKind;
+  type: string;
+  label: string;
+  position: { x: number; y: number };
+  config: Record<string, unknown>;
+}
+export interface NovaLogicEdge {
+  id: string;
+  sourceNodeId: string;
+  targetNodeId: string;
+  sourcePort?: string;
+  targetPort?: string;
+}
+export interface NovaLogicGraph {
+  id: string;
+  name: string;
+  scope: "project" | "page" | "component";
+  pageId?: string;
+  componentId?: string;
+  nodes: NovaLogicNode[];
+  edges: NovaLogicEdge[];
+}
 export interface NovaResource { id: string; kind: "image" | "icon" | "font" | "file"; name: string; path: string }
 export interface ProjectEnvelope { format: "nova-studio-project"; formatVersion: 1; project: NovaProject; assets?: PortableProjectAsset[] }
 
@@ -43,6 +69,51 @@ export function validateProject(value: unknown): string[] {
     if (!Number.isInteger(app.minSdk) || !Number.isInteger(app.targetSdk) || Number(app.minSdk) < 21 || Number(app.targetSdk) < Number(app.minSdk)) errors.push("Android SDK range is invalid.");
   }
   const referencedAssetIds = new Set<string>();
+  if (value.logicGraphs !== undefined) {
+    if (!Array.isArray(value.logicGraphs) || value.logicGraphs.length > 500) errors.push("Logic graphs must be an array containing no more than 500 graphs.");
+    else {
+      const graphIds = new Set<string>();
+      const pageIds = new Set(Array.isArray(value.pages) ? value.pages.filter(isRecord).map(page => page.id).filter((id): id is string => typeof id === "string") : []);
+      const componentIds = new Set<string>();
+      const collectComponentIds = (items: unknown[]) => items.forEach(item => {
+        if (!isRecord(item)) return;
+        if (typeof item.id === "string") componentIds.add(item.id);
+        if (Array.isArray(item.children)) collectComponentIds(item.children);
+      });
+      if (Array.isArray(value.pages)) value.pages.forEach(page => { if (isRecord(page) && Array.isArray(page.components)) collectComponentIds(page.components); });
+      value.logicGraphs.forEach((graph, graphIndex) => {
+        const label = `Logic graph ${graphIndex + 1}`;
+        if (!isRecord(graph) || !validId(graph.id) || typeof graph.name !== "string" || !graph.name.trim() || graph.name.length > 120 || !["project", "page", "component"].includes(String(graph.scope)) || !Array.isArray(graph.nodes) || !Array.isArray(graph.edges)) {
+          errors.push(`${label} is invalid.`); return;
+        }
+        if (graphIds.has(graph.id)) errors.push(`Duplicate logic graph ID: ${graph.id}`);
+        else graphIds.add(graph.id);
+        if (graph.scope === "page" && (typeof graph.pageId !== "string" || !pageIds.has(graph.pageId))) errors.push(`${label} references a missing page.`);
+        if (graph.scope === "component" && (typeof graph.componentId !== "string" || !componentIds.has(graph.componentId))) errors.push(`${label} references a missing component.`);
+        if (graph.nodes.length > 500) errors.push(`${label} exceeds 500 nodes.`);
+        if (graph.edges.length > 1000) errors.push(`${label} exceeds 1000 connections.`);
+        const nodeIds = new Set<string>();
+        graph.nodes.forEach((node, nodeIndex) => {
+          if (!isRecord(node) || !validId(node.id) || !["event", "action", "condition", "variable", "function", "input", "output"].includes(String(node.kind)) || typeof node.type !== "string" || !node.type.trim() || typeof node.label !== "string" || node.label.length > 120 || !isRecord(node.position) || !Number.isFinite(node.position.x) || !Number.isFinite(node.position.y) || Math.abs(Number(node.position.x)) > 100000 || Math.abs(Number(node.position.y)) > 100000 || !isRecord(node.config)) {
+            errors.push(`${label}, node ${nodeIndex + 1} is invalid.`); return;
+          }
+          if (nodeIds.has(node.id)) errors.push(`${label} has duplicate node ID: ${node.id}`);
+          else nodeIds.add(node.id);
+        });
+        const edgeIds = new Set<string>();
+        graph.edges.forEach((edge, edgeIndex) => {
+          if (!isRecord(edge) || !validId(edge.id) || !validId(edge.sourceNodeId) || !validId(edge.targetNodeId)) {
+            errors.push(`${label}, connection ${edgeIndex + 1} is invalid.`); return;
+          }
+          if (edgeIds.has(edge.id)) errors.push(`${label} has duplicate connection ID: ${edge.id}`);
+          else edgeIds.add(edge.id);
+          if (!nodeIds.has(edge.sourceNodeId) || !nodeIds.has(edge.targetNodeId)) errors.push(`${label} contains a connection to a missing node.`);
+          if (edge.sourcePort !== undefined && (typeof edge.sourcePort !== "string" || edge.sourcePort.length > 80)) errors.push(`${label} has an invalid source port.`);
+          if (edge.targetPort !== undefined && (typeof edge.targetPort !== "string" || edge.targetPort.length > 80)) errors.push(`${label} has an invalid target port.`);
+        });
+      });
+    }
+  }
   if (!Array.isArray(value.pages) || value.pages.length === 0 || value.pages.length > 200) errors.push("A project must contain between 1 and 200 pages.");
   else {
     const pageIds = new Set<string>(); const routes = new Set<string>(); const componentIds = new Set<string>();
