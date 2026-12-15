@@ -255,3 +255,91 @@ export function parseProjectBundle(raw: string): ParsedProjectBundle {
   }
   return { project, assets };
 }
+
+
+export type LogicRuntimeValue = string | number | boolean | null;
+export interface LogicRuntimeInput {
+  eventName: string;
+  payload?: Record<string, LogicRuntimeValue>;
+  variables?: Record<string, LogicRuntimeValue>;
+  maxSteps?: number;
+}
+export interface LogicRuntimeEffect { type: "show_message"; message: string; nodeId: string }
+export interface LogicRuntimeResult {
+  status: "completed" | "stopped" | "limit_reached";
+  steps: number;
+  variables: Record<string, LogicRuntimeValue>;
+  effects: LogicRuntimeEffect[];
+  trace: string[];
+  warnings: string[];
+}
+const runtimeValue = (value: unknown, variables: Record<string, LogicRuntimeValue>, payload: Record<string, LogicRuntimeValue>): LogicRuntimeValue => {
+  if (typeof value === "string" && value.startsWith("$var.")) return variables[value.slice(5)] ?? null;
+  if (typeof value === "string" && value.startsWith("$event.")) return payload[value.slice(7)] ?? null;
+  if (value === null || typeof value === "string" || typeof value === "number" || typeof value === "boolean") return value;
+  return null;
+};
+const compareRuntimeValues = (left: LogicRuntimeValue, right: LogicRuntimeValue, operator: unknown): boolean => {
+  switch (operator) {
+    case "not_equals": return left !== right;
+    case "greater_than": return typeof left === "number" && typeof right === "number" && left > right;
+    case "less_than": return typeof left === "number" && typeof right === "number" && left < right;
+    case "contains": return typeof left === "string" && typeof right === "string" && left.includes(right);
+    case "truthy": return Boolean(left);
+    case "equals":
+    default: return left === right;
+  }
+};
+
+/** Executes the supported, deterministic subset of a NOVA logic graph. No dynamic code is evaluated. */
+export function runLogicGraph(graph: NovaLogicGraph, input: LogicRuntimeInput): LogicRuntimeResult {
+  const variables: Record<string, LogicRuntimeValue> = { ...(input.variables ?? {}) };
+  const effects: LogicRuntimeEffect[] = [];
+  const trace: string[] = [];
+  const warnings: string[] = [];
+  const byId = new Map(graph.nodes.map(node => [node.id, node]));
+  const outgoing = new Map<string, NovaLogicEdge[]>();
+  for (const edge of graph.edges) outgoing.set(edge.sourceNodeId, [...(outgoing.get(edge.sourceNodeId) ?? []), edge]);
+  const starts = graph.nodes.filter(node => node.kind === "event" && (node.type === input.eventName || node.config.eventName === input.eventName));
+  if (!starts.length) return { status: "stopped", steps: 0, variables, effects, trace, warnings: ["No event node matches this event."] };
+  const queue = starts.map(node => ({ nodeId: node.id, via: "event" }));
+  const maxSteps = Math.max(1, Math.min(10000, Math.floor(input.maxSteps ?? 1000)));
+  let steps = 0;
+  let status: LogicRuntimeResult["status"] = "completed";
+  while (queue.length) {
+    if (steps >= maxSteps) { status = "limit_reached"; warnings.push("Execution stopped at the configured step limit."); break; }
+    const current = queue.shift()!;
+    const node = byId.get(current.nodeId);
+    if (!node) { warnings.push("A connection points to a missing node."); continue; }
+    steps += 1;
+    trace.push(node.id);
+    let allowedPorts: string[] | null = null;
+    if (node.kind === "variable") {
+      const name = typeof node.config.name === "string" ? node.config.name.trim() : "";
+      if (node.type === "variable.set" && name) variables[name] = runtimeValue(node.config.value, variables, input.payload ?? {});
+      else warnings.push("Variable node is not configured; use variable.set with a name.");
+    } else if (node.kind === "condition") {
+      const left = runtimeValue(node.config.left, variables, input.payload ?? {});
+      const right = runtimeValue(node.config.right, variables, input.payload ?? {});
+      const passed = compareRuntimeValues(left, right, node.config.operator);
+      allowedPorts = [passed ? "true" : "false", passed ? "then" : "else"];
+    } else if (node.kind === "action") {
+      if (node.type === "action.show_message") {
+        const message = runtimeValue(node.config.message, variables, input.payload ?? {});
+        effects.push({ type: "show_message", message: message === null ? "" : String(message), nodeId: node.id });
+      } else if (node.type === "action.set_variable") {
+        const name = typeof node.config.name === "string" ? node.config.name.trim() : "";
+        if (name) variables[name] = runtimeValue(node.config.value, variables, input.payload ?? {});
+        else warnings.push("Set-variable action requires a variable name.");
+      } else warnings.push("Unsupported action: " + node.type);
+    } else if (node.kind === "function") warnings.push("Custom function nodes are not executable yet: " + node.id);
+    const next = outgoing.get(node.id) ?? [];
+    for (const edge of next) {
+      const port = edge.sourcePort ?? "next";
+      if (allowedPorts && !allowedPorts.includes(port)) continue;
+      if (!allowedPorts && port !== "next" && port !== "output") continue;
+      queue.push({ nodeId: edge.targetNodeId, via: port });
+    }
+  }
+  return { status, steps, variables, effects, trace, warnings };
+}
