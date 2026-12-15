@@ -182,6 +182,9 @@ const routeReadGraph = {
 };
 const routeReadRun = core.runLogicGraph(routeReadGraph, { eventName: "screen.open", routeParams: { userId: "route-user" } });
 assert.equal(routeReadRun.variables.openedUser, "route-user", "runtime should resolve dedicated route parameters without merging them into shared variables");
+const routeEventPayloadRun = core.runLogicGraph(routeReadGraph, { eventName: "screen.open", payload: { pageId: "details", route: "/details" }, routeParams: { userId: "route-user" } });
+assert.equal(routeEventPayloadRun.variables.openedUser, "route-user", "screen-open lifecycle events should have access to incoming route parameters");
+assert.equal(routeEventPayloadRun.status, "completed", "screen-open lifecycle event should execute normally");
 
 console.log("NOVA Project Core checks passed (runtime execution assertions included).");
 
