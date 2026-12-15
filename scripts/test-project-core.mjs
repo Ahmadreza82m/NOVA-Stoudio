@@ -183,3 +183,18 @@ assert.equal(core.runLogicGraph(runtimeGraph, { eventName: "unknown" }).status, 
 const cyclicGraph = { ...runtimeGraph, edges: [...runtimeGraph.edges, { id: "cycle", sourceNodeId: "no", targetNodeId: "check", sourcePort: "next" }] };
 const limitedRun = core.runLogicGraph(cyclicGraph, { eventName: "screen.open", payload: { role: "guest" }, maxSteps: 5 });
 assert.equal(limitedRun.status, "limit_reached", "cyclic graphs should be bounded by the step limit");
+
+const componentUpdateGraph = {
+  id: "component-update-graph", name: "Update preview component", scope: "page", pageId: project.pages[0].id,
+  nodes: [
+    { id: "change-event", kind: "event", type: "component.change", label: "Input changed", position: { x: 0, y: 0 }, config: {} },
+    { id: "update-title", kind: "action", type: "action.set_component_property", label: "Update title", position: { x: 0, y: 0 }, config: { componentId: "title-1", property: "text", value: "$event.value" } }
+  ],
+  edges: [{ id: "change-to-update", sourceNodeId: "change-event", targetNodeId: "update-title" }]
+};
+const componentUpdateRun = core.runLogicGraph(componentUpdateGraph, { eventName: "component.change", payload: { value: "Hello from input" } });
+assert.deepEqual(componentUpdateRun.effects, [{ type: "set_component_property", componentId: "title-1", property: "text", value: "Hello from input", nodeId: "update-title" }], "component update actions should resolve event values into safe UI effects");
+const invalidComponentUpdateGraph = { ...componentUpdateGraph, nodes: componentUpdateGraph.nodes.map(node => node.id === "update-title" ? { ...node, config: { ...node.config, property: "onClick" } } : node) };
+const invalidComponentUpdateRun = core.runLogicGraph(invalidComponentUpdateGraph, { eventName: "component.change", payload: { value: "ignored" } });
+assert.equal(invalidComponentUpdateRun.effects.length, 0, "unsupported component properties should not emit UI effects");
+assert.ok(invalidComponentUpdateRun.warnings.some(warning => warning.includes("Unsupported component property")), "unsupported component properties should produce a warning");
