@@ -297,3 +297,29 @@ assert.deepEqual(core.parseProjectFile(core.serializeProject(functionProject)).f
 const duplicateFunctionProject = structuredClone(functionProject);
 duplicateFunctionProject.functions.push({ ...returnFunction, id: "fn-another" });
 assert.ok(core.validateProject(duplicateFunctionProject).some(message => message.includes("Duplicate function name")), "duplicate function names should be rejected");
+
+const branchingFunction = {
+  id: "fn-branching", name: "Branching result", parameters: ["amount"],
+  graph: {
+    id: "fn-branching-graph", name: "Branching result", scope: "project",
+    nodes: [
+      { id: "branch-start", kind: "event", type: "function.invoke", label: "Invoke", position: { x: 0, y: 0 }, config: {} },
+      { id: "branch-condition", kind: "condition", type: "condition.compare", label: "Positive?", position: { x: 0, y: 0 }, config: { left: "$event.amount", operator: "greater_than", right: 0 } },
+      { id: "branch-positive", kind: "action", type: "action.function_return", label: "Positive return", position: { x: 0, y: 0 }, config: { value: "positive" } },
+      { id: "branch-nonpositive", kind: "action", type: "action.function_return", label: "Non-positive return", position: { x: 0, y: 0 }, config: { value: "non-positive" } }
+    ],
+    edges: [
+      { id: "branch-edge-start", sourceNodeId: "branch-start", targetNodeId: "branch-condition" },
+      { id: "branch-edge-yes", sourceNodeId: "branch-condition", targetNodeId: "branch-positive", sourcePort: "true" },
+      { id: "branch-edge-no", sourceNodeId: "branch-condition", targetNodeId: "branch-nonpositive", sourcePort: "false" }
+    ]
+  }
+};
+const positiveReturnRun = core.runLogicGraph(branchingFunction.graph, { eventName: "function.invoke", payload: { amount: 5 } });
+const negativeReturnRun = core.runLogicGraph(branchingFunction.graph, { eventName: "function.invoke", payload: { amount: -2 } });
+assert.equal(positiveReturnRun.returnValue, "positive", "function graphs should support a return node on the true branch");
+assert.equal(negativeReturnRun.returnValue, "non-positive", "function graphs should support a separate return node on the false branch");
+const limitedFunctionRun = core.runLogicGraph(functionCallerGraph, {
+  eventName: "component.click", payload: { amount: 42 }, functions: [returnFunction], maxSteps: 2
+});
+assert.equal(limitedFunctionRun.status, "limit_reached", "nested function work must respect the caller's remaining step budget");
