@@ -6,10 +6,11 @@ import type { NovaComponent, NovaProject } from "@nova/project-core";
 import { assetRepository, projectRepository } from "./lib/projectRepository";
 
 type Props = { project: NovaProject; theme: "light" | "dark"; onToggleTheme: () => void; onBack: () => void; onOpenLogic: () => void };
-type ComponentKind = "text" | "button" | "card" | "column" | "row" | "spacer" | "image";
+type ComponentKind = "text" | "button" | "input" | "card" | "column" | "row" | "spacer" | "image";
 const library: { type: ComponentKind; label: string; icon: typeof Type; hint: string }[] = [
   { type: "text", label: "Text", icon: Type, hint: "A text element" },
   { type: "button", label: "Button", icon: RectangleHorizontal, hint: "An interactive button" },
+  { type: "input", label: "Input field", icon: Type, hint: "A user-editable value" },
   { type: "card", label: "Card", icon: LayoutGrid, hint: "A surfaced container" },
   { type: "column", label: "Column", icon: Columns2, hint: "Vertical layout container" },
   { type: "row", label: "Row", icon: Columns2, hint: "Horizontal layout container" },
@@ -144,6 +145,7 @@ function makeComponent(type: ComponentKind): NovaComponent {
   const defaults: Record<ComponentKind, Record<string, unknown>> = {
     text: { text: "Your headline", color: "#20283b", fontSize: 22, weight: "700", align: "start" },
     button: { text: "Get started", color: "#ffffff", background: "#35446d", fontSize: 14, padding: 14, radius: 12, onClickEvent: "component.click" },
+    input: { text: "", value: "", placeholder: "Enter a value…", inputType: "text", color: "#20283b", background: "#ffffff", fontSize: 14, padding: 12, radius: 10, onChangeEvent: "component.change" },
     card: { text: "Card content", color: "#293248", background: "#f4f5fa", padding: 18, radius: 16, gap: 8, childAlign: "stretch", justify: "start" },
     column: { text: "Column container", color: "#526080", background: "#f7f8fc", padding: 14, radius: 12, gap: 8, childAlign: "stretch", justify: "start" },
     row: { text: "Row container", color: "#526080", background: "#f7f8fc", padding: 14, radius: 12, gap: 8, childAlign: "stretch", justify: "start" },
@@ -175,8 +177,9 @@ function LayerTree({ items, selectedId, collapsedIds, onSelect, onToggle, onReor
     </div>;
   })}</>;
 }
-function PreviewComponent({ component, selectedId, onSelect, onActivate, onMove, onDragStart, onDragEnd, draggedId, assets, inRow = false }: { component: NovaComponent; selectedId: string | null; onSelect: (id: string) => void; onActivate: (component: NovaComponent) => void; onMove: (sourceId: string, targetId: string) => void; onDragStart: (id: string) => void; onDragEnd: () => void; draggedId: string | null; assets: Record<string, string>; inRow?: boolean }) {
+function PreviewComponent({ component, selectedId, onSelect, onActivate, onInputChange, onMove, onDragStart, onDragEnd, draggedId, assets, inRow = false }: { component: NovaComponent; selectedId: string | null; onSelect: (id: string) => void; onActivate: (component: NovaComponent) => void; onInputChange: (component: NovaComponent, value: string) => void; onMove: (sourceId: string, targetId: string) => void; onDragStart: (id: string) => void; onDragEnd: () => void; draggedId: string | null; assets: Record<string, string>; inRow?: boolean }) {
   const p = component.props;
+  const [inputValue, setInputValue] = useState(String(p.value ?? ""));
   const style: CSSProperties = {
     color: typeof p.color === "string" ? p.color : undefined,
     opacity: typeof p.opacity === "number" ? p.opacity : 1,
@@ -205,10 +208,10 @@ function PreviewComponent({ component, selectedId, onSelect, onActivate, onMove,
     ? widthMode === "percent" ? { flex: "0 1 auto", width: `${Number(p.width ?? 100)}%` } : widthMode === "fit" ? { flex: "0 0 auto", width: "fit-content" } : { flex: "1 1 0", minWidth: 0 }
     : { width: widthMode === "percent" ? `${Number(p.width ?? 100)}%` : widthMode === "fit" ? "fit-content" : "100%" };
   return <div style={wrapperStyle} className={"preview-node-wrap" + (component.id === selectedId ? " node-selected" : "") + (component.id === draggedId ? " is-dragging" : "")} draggable onDragStart={event => { event.stopPropagation(); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", component.id); onDragStart(component.id); }} onDragEnd={onDragEnd} onDragOver={event => { event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = "move"; }} onDrop={event => { event.preventDefault(); event.stopPropagation(); const sourceId = event.dataTransfer.getData("text/plain"); if (sourceId) onMove(sourceId, component.id); onDragEnd(); }}>
-    <button type="button" aria-label={typeof p.accessibilityLabel === "string" && p.accessibilityLabel.trim() ? p.accessibilityLabel : label} className={"preview-element " + component.type + (component.id === selectedId ? " is-selected" : "")} aria-pressed={component.id === selectedId} style={style} onClick={() => { onSelect(component.id); onActivate(component); }}>
+    {component.type === "input" ? <input type={["text","email","number","password","tel","url"].includes(String(p.inputType)) ? String(p.inputType) : "text"} aria-label={typeof p.accessibilityLabel === "string" && p.accessibilityLabel.trim() ? p.accessibilityLabel : String(p.placeholder ?? "Input field")} className={"preview-element input" + (component.id === selectedId ? " is-selected" : "")} style={style} value={inputValue} placeholder={String(p.placeholder ?? "")} onFocus={() => onSelect(component.id)} onChange={event => { const value = event.target.value; setInputValue(value); onSelect(component.id); onInputChange(component, value); }}/> : <button type="button" aria-label={typeof p.accessibilityLabel === "string" && p.accessibilityLabel.trim() ? p.accessibilityLabel : label} className={"preview-element " + component.type + (component.id === selectedId ? " is-selected" : "")} aria-pressed={component.id === selectedId} style={style} onClick={() => { onSelect(component.id); onActivate(component); }}>
       {component.type === "image" ? (assets[String(p.assetId ?? "")] ? <img className="preview-image-asset" src={assets[String(p.assetId)]} alt={typeof p.accessibilityLabel === "string" ? p.accessibilityLabel : label} style={{ objectFit: p.imageFit === "contain" ? "contain" : p.imageFit === "fill" ? "fill" : "cover" }}/> : <span className="image-placeholder"><Image size={24}/><small>{label}</small></span>) : component.type === "spacer" ? <span className="spacer-hint">Spacer · {String(p.height ?? 24)} px</span> : label}
-    </button>
-    {component.children?.length ? <div className={"nested-preview " + component.type} style={{ gap: typeof p.gap === "number" ? p.gap : 8, alignItems: p.childAlign === "center" ? "center" : p.childAlign === "end" ? "flex-end" : "stretch", justifyContent: p.justify === "center" ? "center" : p.justify === "end" ? "flex-end" : p.justify === "between" ? "space-between" : "flex-start" }}>{component.children.map(child => <PreviewComponent key={child.id} component={child} selectedId={selectedId} onSelect={onSelect} onActivate={onActivate} onMove={onMove} onDragStart={onDragStart} onDragEnd={onDragEnd} draggedId={draggedId} assets={assets} inRow={component.type === "row"}/>)}</div> : null}
+    </button>}
+    {component.children?.length ? <div className={"nested-preview " + component.type} style={{ gap: typeof p.gap === "number" ? p.gap : 8, alignItems: p.childAlign === "center" ? "center" : p.childAlign === "end" ? "flex-end" : "stretch", justifyContent: p.justify === "center" ? "center" : p.justify === "end" ? "flex-end" : p.justify === "between" ? "space-between" : "flex-start" }}>{component.children.map(child => <PreviewComponent key={child.id} component={child} selectedId={selectedId} onSelect={onSelect} onActivate={onActivate} onInputChange={onInputChange} onMove={onMove} onDragStart={onDragStart} onDragEnd={onDragEnd} draggedId={draggedId} assets={assets} inRow={component.type === "row"}/>)}</div> : null}
     {isContainer(component) && !component.children?.length ? <div className="nested-empty">Empty container · add elements from properties</div> : null}
   </div>;
 }
@@ -271,6 +274,15 @@ export default function VisualEditor({ project: initialProject, theme, onToggleT
     const eventName = typeof component.props.onClickEvent === "string" && component.props.onClickEvent.trim() ? component.props.onClickEvent.trim() : defaultEvent;
     const result = runLogicGraph(pageGraph, { eventName, payload: { componentId: component.id, componentType: component.type, pageId: activePageId, text: typeof component.props.text === "string" ? component.props.text : "", props: { ...component.props } } });
     if (result.effects.length) setNotice(result.effects.map(effect => effect.message).filter(Boolean).join(" · ") || "Component event executed.");
+    else if (result.warnings.length && result.trace.length) setNotice(result.warnings[0]);
+  }
+  function changeComponent(component: NovaComponent, value: string) {
+    const pageGraph = projectRef.current.logicGraphs?.find(item => item.scope === "page" && item.pageId === activePageId);
+    if (!pageGraph) return;
+    const configured = component.props.onChangeEvent;
+    const eventName = typeof configured === "string" && configured.trim() ? configured.trim() : "component.change";
+    const result = runLogicGraph(pageGraph, { eventName, payload: { componentId: component.id, componentType: component.type, pageId: activePageId, value, text: value } });
+    if (result.effects.length) setNotice(result.effects.map(effect => effect.message).filter(Boolean).join(" · ") || "Input change event executed.");
     else if (result.warnings.length && result.trace.length) setNotice(result.warnings[0]);
   }
   function toggleLayer(id: string) {
@@ -567,7 +579,7 @@ export default function VisualEditor({ project: initialProject, theme, onToggleT
       </section>
       <section className="editor-canvas-panel">
         <div className="canvas-toolbar"><div><span className="editor-kicker">CANVAS</span><b>Screen preview</b></div><div className="canvas-zoom"><Eye size={14}/><input aria-label="Preview zoom" type="range" min="65" max="125" step="5" value={zoom} onChange={e => setZoom(Number(e.target.value))}/><span>{zoom}%</span></div></div>
-        <div className="canvas-stage"><div className="phone-frame" style={{ transform: `scale(${zoom / 100})`, transformOrigin: "top center", marginBottom: `${(zoom - 100) * 5.9}px` }}><div className="phone-camera"/><div className="phone-screen" style={{ backgroundColor: page?.settings?.backgroundColor ?? "#ffffff" }}><div className="preview-status"><span>9:41</span><span>•••　▰</span></div><div className="preview-appbar"><span>{page?.name ?? project.name}</span><span>⋯</span></div><div className="preview-content" style={{ padding: page?.settings?.contentPadding ?? 14, overflowY: page?.settings?.scrollable === false ? "hidden" : "auto" }}>{components.length === 0 ? <div className="canvas-empty"><span><MousePointer2 size={21}/></span><b>Your screen starts here</b><small>Add a component from the left panel to begin designing.</small></div> : components.map(component => <PreviewComponent key={component.id} component={component} selectedId={selectedId} onSelect={selectComponent} onActivate={activateComponent} onMove={handleDropBefore} onDragStart={setDraggedId} onDragEnd={() => setDraggedId(null)} draggedId={draggedId} assets={assetUrls}/>)}</div><div className="preview-nav"><i/><i/><i/></div></div></div></div>
+        <div className="canvas-stage"><div className="phone-frame" style={{ transform: `scale(${zoom / 100})`, transformOrigin: "top center", marginBottom: `${(zoom - 100) * 5.9}px` }}><div className="phone-camera"/><div className="phone-screen" style={{ backgroundColor: page?.settings?.backgroundColor ?? "#ffffff" }}><div className="preview-status"><span>9:41</span><span>•••　▰</span></div><div className="preview-appbar"><span>{page?.name ?? project.name}</span><span>⋯</span></div><div className="preview-content" style={{ padding: page?.settings?.contentPadding ?? 14, overflowY: page?.settings?.scrollable === false ? "hidden" : "auto" }}>{components.length === 0 ? <div className="canvas-empty"><span><MousePointer2 size={21}/></span><b>Your screen starts here</b><small>Add a component from the left panel to begin designing.</small></div> : components.map(component => <PreviewComponent key={component.id} component={component} selectedId={selectedId} onSelect={selectComponent} onActivate={activateComponent} onInputChange={changeComponent} onMove={handleDropBefore} onDragStart={setDraggedId} onDragEnd={() => setDraggedId(null)} draggedId={draggedId} assets={assetUrls}/>)}</div><div className="preview-nav"><i/><i/><i/></div></div></div></div>
         <div className="canvas-footer"><span><span className="canvas-dot"/> Preview updates as you edit</span><span>{totalElements} elements</span></div>
       </section>
       <aside className="editor-inspector">
@@ -584,7 +596,8 @@ export default function VisualEditor({ project: initialProject, theme, onToggleT
           <label className="property-label">Content</label>
           {selected.type !== "spacer" && <input className="property-input" value={String(selected.props.text ?? "")} onChange={e => updateProp("text", e.target.value)} placeholder="Element text"/>}
           <div className="property-divider"/>
-          {<><label className="property-label">Logic event key</label><input className="property-input" value={String(selected.props.onClickEvent ?? (selected.type === "button" ? "component.click" : "component.tap"))} onChange={e => updateProp("onClickEvent", e.target.value.trim())} placeholder={selected.type === "button" ? "component.click" : "component.tap"}/><small className="asset-hint">Triggered when this element is tapped in Preview. Match this key with an Event node in Logic Studio.</small></>}
+          {selected.type === "input" && <><label className="property-label">Placeholder</label><input className="property-input" value={String(selected.props.placeholder ?? "")} onChange={e => updateProp("placeholder", e.target.value)}/><label className="property-label">Input type</label><select className="property-input" value={String(selected.props.inputType ?? "text")} onChange={e => updateProp("inputType", e.target.value)}>{["text","email","number","password","tel","url"].map(value => <option key={value} value={value}>{value}</option>)}</select><label className="property-label">Change event key</label><input className="property-input" value={String(selected.props.onChangeEvent ?? "component.change")} onChange={e => updateProp("onChangeEvent", e.target.value.trim())}/><small className="asset-hint">Fires as the user edits this field. Read its content in Logic Studio with $event.value.</small></>}
+          {selected.type !== "input" && <>{<label className="property-label">Logic event key</label><input className="property-input" value={String(selected.props.onClickEvent ?? (selected.type === "button" ? "component.click" : "component.tap"))} onChange={e => updateProp("onClickEvent", e.target.value.trim())} placeholder={selected.type === "button" ? "component.click" : "component.tap"}/><small className="asset-hint">Triggered when this element is tapped in Preview. Match this key with an Event node in Logic Studio.</small></>}</>}
           {selected.type !== "spacer" && <><label className="property-label">Text color</label><div className="color-control"><input type="color" value={String(selected.props.color ?? "#20283b")} onChange={e => updateProp("color", e.target.value)}/><code>{String(selected.props.color ?? "#20283b")}</code></div></>}
           {["button","card","column","row","image"].includes(selected.type) && <><label className="property-label">Background</label><div className="color-control"><input type="color" value={String(selected.props.background ?? "#f4f5fa")} onChange={e => updateProp("background", e.target.value)}/><code>{String(selected.props.background ?? "#f4f5fa")}</code></div></>}
           {["text","button"].includes(selected.type) && <>
