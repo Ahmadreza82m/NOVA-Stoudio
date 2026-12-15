@@ -8,6 +8,7 @@ export interface NovaProject {
   app: { packageName: string; versionName: string; versionCode: number; minSdk: number; targetSdk: number };
   pages: NovaPage[];
   logicGraphs?: NovaLogicGraph[];
+  functions?: NovaLogicFunction[];
   variables?: Record<string, string | number | boolean | null>;
   routeParams?: Record<string, string | number | boolean | null>;
   resources: NovaResource[];
@@ -41,6 +42,7 @@ export interface NovaLogicGraph {
   nodes: NovaLogicNode[];
   edges: NovaLogicEdge[];
 }
+export interface NovaLogicFunction { id: string; name: string; parameters: string[]; graph: NovaLogicGraph }
 export interface NovaResource { id: string; kind: "image" | "icon" | "font" | "file"; name: string; path: string }
 export interface ProjectEnvelope { format: "nova-studio-project"; formatVersion: 1; project: NovaProject; assets?: PortableProjectAsset[] }
 
@@ -126,6 +128,33 @@ export function validateProject(value: unknown): string[] {
           const edgeKey = JSON.stringify([edge.sourceNodeId, edge.targetNodeId, edge.sourcePort ?? "next", edge.targetPort ?? "input"]);
           if (edgeKeys.has(edgeKey)) errors.push(`${label} contains a duplicate connection between the same ports.`);
           else edgeKeys.add(edgeKey);
+        });
+      });
+    }
+  }
+  if (value.functions !== undefined) {
+    if (!Array.isArray(value.functions) || value.functions.length > 200) errors.push("Functions must be an array containing no more than 200 functions.");
+    else {
+      const functionIds = new Set<string>();
+      const functionNames = new Set<string>();
+      value.functions.forEach((item, index) => {
+        if (!isRecord(item) || !validId(item.id) || typeof item.name !== "string" || !item.name.trim() || item.name.length > 80 || !Array.isArray(item.parameters) || item.parameters.length > 32 || !isRecord(item.graph) || !Array.isArray(item.graph.nodes) || !Array.isArray(item.graph.edges)) { errors.push(`Function ${index + 1} is invalid.`); return; }
+        if (functionIds.has(item.id)) errors.push("Duplicate function ID: " + item.id); else functionIds.add(item.id);
+        const normalizedName = item.name.trim().toLowerCase();
+        if (functionNames.has(normalizedName)) errors.push("Duplicate function name: " + item.name); else functionNames.add(normalizedName);
+        const parameterNames = new Set<string>();
+        item.parameters.forEach(parameter => {
+          if (typeof parameter !== "string" || !/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(parameter) || parameterNames.has(parameter)) errors.push("Function " + item.name + " has an invalid or duplicate parameter.");
+          else parameterNames.add(parameter);
+        });
+        if (item.graph.scope !== "project" || item.graph.nodes.length > 500 || item.graph.edges.length > 1000) errors.push("Function " + item.name + " has an invalid graph scope or exceeds graph limits.");
+        const nodeIds = new Set<string>();
+        item.graph.nodes.forEach(node => {
+          if (!isRecord(node) || !validId(node.id) || !["event", "action", "condition", "variable", "function", "input", "output"].includes(String(node.kind)) || typeof node.type !== "string" || !node.type.trim() || !isRecord(node.position) || !Number.isFinite(node.position.x) || !Number.isFinite(node.position.y) || !isRecord(node.config)) errors.push("Function " + item.name + " contains an invalid node.");
+          else if (nodeIds.has(node.id)) errors.push("Function " + item.name + " contains duplicate node IDs."); else nodeIds.add(node.id);
+        });
+        item.graph.edges.forEach(edge => {
+          if (!isRecord(edge) || !validId(edge.id) || !nodeIds.has(String(edge.sourceNodeId)) || !nodeIds.has(String(edge.targetNodeId))) errors.push("Function " + item.name + " contains an invalid connection.");
         });
       });
     }
@@ -276,6 +305,9 @@ export interface LogicRuntimeInput {
   variables?: Record<string, LogicRuntimeValue>;
   routeParams?: Record<string, LogicRuntimeValue>;
   maxSteps?: number;
+  functions?: NovaLogicFunction[];
+  callStack?: string[];
+  maxFunctionDepth?: number;
 }
 export type LogicRuntimeEffect =
   | { type: "show_message"; message: string; nodeId: string }
@@ -288,6 +320,7 @@ export interface LogicRuntimeResult {
   effects: LogicRuntimeEffect[];
   trace: string[];
   warnings: string[];
+  returnValue?: LogicRuntimeValue;
 }
 const runtimeValue = (value: unknown, variables: Record<string, LogicRuntimeValue>, payload: Record<string, LogicRuntimeValue>, routeParams: Record<string, LogicRuntimeValue>): LogicRuntimeValue => {
   if (typeof value === "string" && value.startsWith("$var.")) return variables[value.slice(5)] ?? null;
@@ -323,6 +356,7 @@ export function runLogicGraph(graph: NovaLogicGraph, input: LogicRuntimeInput): 
   const maxSteps = Math.max(1, Math.min(10000, Math.floor(input.maxSteps ?? 1000)));
   let steps = 0;
   let status: LogicRuntimeResult["status"] = "completed";
+  let returnValue: LogicRuntimeValue | undefined;
   while (queue.length) {
     if (steps >= maxSteps) { status = "limit_reached"; warnings.push("Execution stopped at the configured step limit."); break; }
     const current = queue.shift()!;
@@ -373,6 +407,37 @@ export function runLogicGraph(graph: NovaLogicGraph, input: LogicRuntimeInput): 
         if (!pageId) warnings.push("Navigate action requires a destination page.");
         else if (!paramsValid) warnings.push("Navigate action parameters must be an object of primitive values.");
         else effects.push({ type: "navigate", pageId, params, nodeId: node.id });
+      } else if (node.type === "action.function_return") {
+        returnValue = runtimeValue(node.config.value, variables, input.payload ?? {}, input.routeParams ?? {});
+        queue.length = 0;
+      } else if (node.type === "action.function_call") {
+        const functionId = typeof node.config.functionId === "string" ? node.config.functionId : "";
+        const target = (input.functions ?? []).find(item => item.id === functionId);
+        if (!target) warnings.push("Function call references a missing function: " + functionId);
+        else if ((input.callStack ?? []).includes(functionId)) warnings.push("Recursive function call blocked: " + target.name);
+        else if ((input.callStack ?? []).length >= Math.min(16, Math.max(1, input.maxFunctionDepth ?? 8))) warnings.push("Function call depth limit reached.");
+        else {
+          let rawArgs: unknown = node.config.args ?? {};
+          if (typeof rawArgs === "string") { try { rawArgs = JSON.parse(rawArgs); } catch { rawArgs = null; } }
+          const args: Record<string, LogicRuntimeValue> = {};
+          let validArgs = isRecord(rawArgs);
+          if (validArgs) for (const [key, value] of Object.entries(rawArgs)) {
+            if (!target.parameters.includes(key) || (value !== null && !["string", "number", "boolean"].includes(typeof value))) { validArgs = false; break; }
+            args[key] = runtimeValue(value, variables, input.payload ?? {}, input.routeParams ?? {});
+          }
+          if (!validArgs || target.parameters.some(parameter => !(parameter in args))) warnings.push("Function call arguments must provide every declared parameter with primitive values.");
+          else {
+            const nested = runLogicGraph(target.graph, { eventName: "function.invoke", payload: args, variables: {}, routeParams: input.routeParams ?? {}, maxSteps: Math.max(1, maxSteps - steps), functions: input.functions, callStack: [...(input.callStack ?? []), functionId], maxFunctionDepth: input.maxFunctionDepth });
+            steps += nested.steps;
+            effects.push(...nested.effects);
+            warnings.push(...nested.warnings);
+            trace.push(...nested.trace);
+            if (nested.status === "limit_reached") status = "limit_reached";
+            const resultName = typeof node.config.resultVariable === "string" ? node.config.resultVariable.trim() : "";
+            if (resultName && nested.returnValue !== undefined) variables[resultName] = nested.returnValue;
+            if (status === "limit_reached") { queue.length = 0; break; }
+          }
+        }
       } else warnings.push("Unsupported action: " + node.type);
     } else if (node.kind === "function") warnings.push("Custom function nodes are not executable yet: " + node.id);
     const next = outgoing.get(node.id) ?? [];
@@ -383,5 +448,5 @@ export function runLogicGraph(graph: NovaLogicGraph, input: LogicRuntimeInput): 
       queue.push({ nodeId: edge.targetNodeId, via: port });
     }
   }
-  return { status, steps, variables, effects, trace, warnings };
+  return { status, steps, variables, effects, trace, warnings, ...(returnValue !== undefined ? { returnValue } : {}) };
 }
