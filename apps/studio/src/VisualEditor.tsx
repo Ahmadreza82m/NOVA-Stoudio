@@ -273,7 +273,7 @@ export default function VisualEditor({ project: initialProject, theme, onToggleT
     if (!pageGraph) return;
     const defaultEvent = component.type === "button" ? "component.click" : "component.tap";
     const eventName = typeof component.props.onClickEvent === "string" && component.props.onClickEvent.trim() ? component.props.onClickEvent.trim() : defaultEvent;
-    const result = runLogicGraph(pageGraph, { eventName, payload: { componentId: component.id, componentType: component.type, pageId: activePageId, text: typeof component.props.text === "string" ? component.props.text : "" } });
+    const result = runLogicGraph(pageGraph, { eventName, payload: { componentId: component.id, componentType: component.type, pageId: activePageId, text: typeof component.props.text === "string" ? component.props.text : "" }, variables: projectRef.current.variables ?? {} });
     applyLogicResult(result);
   }
   function changeComponent(component: NovaComponent, value: string) {
@@ -281,15 +281,27 @@ export default function VisualEditor({ project: initialProject, theme, onToggleT
     if (!pageGraph) return;
     const configured = component.props.onChangeEvent;
     const eventName = typeof configured === "string" && configured.trim() ? configured.trim() : "component.change";
-    const result = runLogicGraph(pageGraph, { eventName, payload: { componentId: component.id, componentType: component.type, pageId: activePageId, value, text: value } });
+    const result = runLogicGraph(pageGraph, { eventName, payload: { componentId: component.id, componentType: component.type, pageId: activePageId, value, text: value }, variables: projectRef.current.variables ?? {} });
     applyLogicResult(result);
   }
   function applyLogicResult(result: ReturnType<typeof runLogicGraph>) {
     const componentUpdates = result.effects.filter(effect => effect.type === "set_component_property");
-    if (componentUpdates.length) updateComponents(current => result.effects.reduce((items, effect) => effect.type === "set_component_property" ? updateNested(items, effect.componentId, item => ({ ...item, props: { ...item.props, [effect.property]: effect.value } })) : items, current));
+    const previousVariables = projectRef.current.variables ?? {};
+    const variablesChanged = JSON.stringify(previousVariables) !== JSON.stringify(result.variables);
+    if (componentUpdates.length || variablesChanged) {
+      updateProject(current => ({
+        ...current,
+        variables: result.variables,
+        pages: current.pages.map(page => page.id === activePageId ? {
+          ...page,
+          components: componentUpdates.reduce((items, effect) => effect.type === "set_component_property" ? updateNested(items, effect.componentId, item => ({ ...item, props: { ...item.props, [effect.property]: effect.value } })) : items, page.components)
+        } : page),
+        updatedAt: new Date().toISOString()
+      }));
+    }
     const messages = result.effects.filter(effect => effect.type === "show_message").map(effect => effect.message).filter(Boolean);
     if (messages.length) setNotice(messages.join(" · "));
-    else if (componentUpdates.length) setNotice(`${componentUpdates.length} component update${componentUpdates.length === 1 ? "" : "s"} applied in Preview.`);
+    else if (componentUpdates.length || variablesChanged) setNotice(String(componentUpdates.length) + " UI update(s) · " + String(Object.keys(result.variables).length) + " shared variable(s) saved.");
     else if (result.warnings.length && result.trace.length) setNotice(result.warnings[0]);
   }
   function toggleLayer(id: string) {
