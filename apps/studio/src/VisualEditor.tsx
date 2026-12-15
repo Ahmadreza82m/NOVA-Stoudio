@@ -291,15 +291,15 @@ export default function VisualEditor({ project: initialProject, theme, onToggleT
     const navigationWarning = navigation && !destination ? "Navigation blocked: destination page does not exist in this project." : "";
     const previousVariables = projectRef.current.variables ?? {};
     const nextVariables = { ...result.variables };
-    if (navigation && destination) {
-      Object.keys(nextVariables).filter(key => key.startsWith("route.")).forEach(key => delete nextVariables[key]);
-      for (const [key, value] of Object.entries(navigation.params)) nextVariables["route." + key] = value;
-    }
+    const previousRouteParams = projectRef.current.routeParams ?? {};
+    const nextRouteParams = navigation && destination ? { ...navigation.params } : previousRouteParams;
     const variablesChanged = JSON.stringify(previousVariables) !== JSON.stringify(nextVariables);
-    if (componentUpdates.length || variablesChanged) {
+    const routeParamsChanged = JSON.stringify(previousRouteParams) !== JSON.stringify(nextRouteParams);
+    if (componentUpdates.length || variablesChanged || routeParamsChanged) {
       updateProject(current => ({
         ...current,
         variables: nextVariables,
+        routeParams: nextRouteParams,
         pages: current.pages.map(page => page.id === activePageId ? {
           ...page,
           components: componentUpdates.reduce((items, effect) => effect.type === "set_component_property" ? updateNested(items, effect.componentId, item => ({ ...item, props: { ...item.props, [effect.property]: effect.value } })) : items, page.components)
@@ -307,7 +307,7 @@ export default function VisualEditor({ project: initialProject, theme, onToggleT
         updatedAt: new Date().toISOString()
       }));
     }
-    if (destination) { setActivePageId(destination.id); setSelectedId(null); setNotice("Opened " + destination.name + ". Route parameters are available as $var.route.name."); }
+    if (destination) { setActivePageId(destination.id); setSelectedId(null); setNotice("Opened " + destination.name + ". Read incoming parameters with $route.name."); }
     const messages = result.effects.filter(effect => effect.type === "show_message").map(effect => effect.message).filter(Boolean);
     if (messages.length) setNotice(messages.join(" · "));
     else if (navigationWarning) setNotice(navigationWarning);
