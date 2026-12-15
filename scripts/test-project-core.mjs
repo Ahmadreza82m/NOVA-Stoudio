@@ -433,3 +433,11 @@ assert.equal(core.stepLogicExecutionSession(cappedResult), cappedResult, "Step s
 const cappedReset = core.resetLogicExecutionSession(cappedResult);
 assert.equal(cappedReset.maxSteps, 2, "Reset should preserve the configured maximum step budget");
 assert.equal(core.continueLogicExecutionSession(cappedReset).stepBudget, 2, "Continue after Reset should still respect the configured maximum step budget");
+const mutableGraph = structuredClone(debugGraph);
+const mutableInput = { eventName: "event.start", variables: { seed: 1 } };
+const snapshotSession = core.createLogicExecutionSession(mutableGraph, mutableInput);
+mutableGraph.nodes[1].config.value = 99;
+mutableInput.variables.seed = 9;
+const snapshotResult = core.continueLogicExecutionSession(snapshotSession).result;
+assert.equal(snapshotResult.variables.count, 1, "debug sessions should execute the graph snapshot captured at session creation");
+assert.equal(snapshotResult.variables.seed, 1, "debug sessions should preserve the initial input variable snapshot");
