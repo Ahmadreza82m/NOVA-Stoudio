@@ -42,7 +42,8 @@ export interface NovaLogicGraph {
   nodes: NovaLogicNode[];
   edges: NovaLogicEdge[];
 }
-export interface NovaLogicFunction { id: string; name: string; parameters: string[]; graph: NovaLogicGraph }
+export interface NovaLogicParameter { name: string; type: "string" | "number" | "boolean"; required?: boolean; defaultValue?: string | number | boolean }
+export interface NovaLogicFunction { id: string; name: string; parameters: string[]; parameterSchema?: NovaLogicParameter[]; graph: NovaLogicGraph }
 export interface NovaResource { id: string; kind: "image" | "icon" | "font" | "file"; name: string; path: string }
 export interface ProjectEnvelope { format: "nova-studio-project"; formatVersion: 1; project: NovaProject; assets?: PortableProjectAsset[] }
 
@@ -147,6 +148,22 @@ export function validateProject(value: unknown): string[] {
           if (typeof parameter !== "string" || !/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(parameter) || parameterNames.has(parameter)) errors.push("Function " + item.name + " has an invalid or duplicate parameter.");
           else parameterNames.add(parameter);
         });
+        if (item.parameterSchema !== undefined) {
+          if (!Array.isArray(item.parameterSchema) || item.parameterSchema.length > 32) errors.push("Function " + item.name + " has an invalid parameter schema.");
+          else {
+            const schemaNames = new Set<string>();
+            item.parameterSchema.forEach(parameter => {
+              if (!isRecord(parameter) || typeof parameter.name !== "string" || !/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(parameter.name) || schemaNames.has(parameter.name) || !["string", "number", "boolean"].includes(String(parameter.type)) || (parameter.required !== undefined && typeof parameter.required !== "boolean")) {
+                errors.push("Function " + item.name + " has an invalid parameter definition.");
+                return;
+              }
+              schemaNames.add(parameter.name);
+              if (parameter.defaultValue !== undefined && typeof parameter.defaultValue !== parameter.type) errors.push("Function " + item.name + " has a default value with the wrong type for " + parameter.name + ".");
+            });
+            if (item.parameterSchema.length && item.parameters.some(name => !schemaNames.has(name))) errors.push("Function " + item.name + " parameter schema must define every parameter.");
+            if (item.parameterSchema.some(parameter => isRecord(parameter) && typeof parameter.name === "string" && !item.parameters.includes(parameter.name))) errors.push("Function " + item.name + " parameter schema contains an undeclared parameter.");
+          }
+        }
         if (item.graph.scope !== "project" || item.graph.nodes.length > 500 || item.graph.edges.length > 1000) errors.push("Function " + item.name + " has an invalid graph scope or exceeds graph limits.");
         const nodeIds = new Set<string>();
         item.graph.nodes.forEach(node => {
@@ -426,7 +443,14 @@ export function runLogicGraph(graph: NovaLogicGraph, input: LogicRuntimeInput): 
             if (!target.parameters.includes(key) || (value !== null && !["string", "number", "boolean"].includes(typeof value))) { validArgs = false; break; }
             args[key] = runtimeValue(value, variables, input.payload ?? {}, input.routeParams ?? {});
           }
-          if (!validArgs || target.parameters.some(parameter => !(parameter in args))) warnings.push("Function call arguments must provide every declared parameter with primitive values.");
+          const definitions = target.parameterSchema ?? target.parameters.map(name => ({ name, type: "string" as const, required: true }));
+          for (const definition of definitions) {
+            if (definition.name in args) {
+              if (typeof args[definition.name] !== definition.type) validArgs = false;
+            } else if (definition.defaultValue !== undefined) args[definition.name] = definition.defaultValue;
+            else if (definition.required !== false) validArgs = false;
+          }
+          if (!validArgs) warnings.push("Function call arguments are invalid: check required values and parameter types.");
           else {
             const nested = runLogicGraph(target.graph, { eventName: "function.invoke", payload: args, variables: {}, routeParams: input.routeParams ?? {}, maxSteps: Math.max(1, maxSteps - steps), functions: input.functions, callStack: [...(input.callStack ?? []), functionId], maxFunctionDepth: input.maxFunctionDepth });
             steps += nested.steps;
