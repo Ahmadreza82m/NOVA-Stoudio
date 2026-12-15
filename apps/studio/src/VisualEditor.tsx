@@ -180,6 +180,7 @@ function LayerTree({ items, selectedId, collapsedIds, onSelect, onToggle, onReor
 function PreviewComponent({ component, selectedId, onSelect, onActivate, onInputChange, onMove, onDragStart, onDragEnd, draggedId, assets, inRow = false }: { component: NovaComponent; selectedId: string | null; onSelect: (id: string) => void; onActivate: (component: NovaComponent) => void; onInputChange: (component: NovaComponent, value: string) => void; onMove: (sourceId: string, targetId: string) => void; onDragStart: (id: string) => void; onDragEnd: () => void; draggedId: string | null; assets: Record<string, string>; inRow?: boolean }) {
   const p = component.props;
   const [inputValue, setInputValue] = useState(String(p.value ?? ""));
+  useEffect(() => setInputValue(String(p.value ?? "")), [p.value]);
   const style: CSSProperties = {
     color: typeof p.color === "string" ? p.color : undefined,
     opacity: typeof p.opacity === "number" ? p.opacity : 1,
@@ -272,9 +273,8 @@ export default function VisualEditor({ project: initialProject, theme, onToggleT
     if (!pageGraph) return;
     const defaultEvent = component.type === "button" ? "component.click" : "component.tap";
     const eventName = typeof component.props.onClickEvent === "string" && component.props.onClickEvent.trim() ? component.props.onClickEvent.trim() : defaultEvent;
-    const result = runLogicGraph(pageGraph, { eventName, payload: { componentId: component.id, componentType: component.type, pageId: activePageId, text: typeof component.props.text === "string" ? component.props.text : "", props: { ...component.props } } });
-    if (result.effects.length) setNotice(result.effects.map(effect => effect.message).filter(Boolean).join(" · ") || "Component event executed.");
-    else if (result.warnings.length && result.trace.length) setNotice(result.warnings[0]);
+    const result = runLogicGraph(pageGraph, { eventName, payload: { componentId: component.id, componentType: component.type, pageId: activePageId, text: typeof component.props.text === "string" ? component.props.text : "" } });
+    applyLogicResult(result);
   }
   function changeComponent(component: NovaComponent, value: string) {
     const pageGraph = projectRef.current.logicGraphs?.find(item => item.scope === "page" && item.pageId === activePageId);
@@ -282,7 +282,14 @@ export default function VisualEditor({ project: initialProject, theme, onToggleT
     const configured = component.props.onChangeEvent;
     const eventName = typeof configured === "string" && configured.trim() ? configured.trim() : "component.change";
     const result = runLogicGraph(pageGraph, { eventName, payload: { componentId: component.id, componentType: component.type, pageId: activePageId, value, text: value } });
-    if (result.effects.length) setNotice(result.effects.map(effect => effect.message).filter(Boolean).join(" · ") || "Input change event executed.");
+    applyLogicResult(result);
+  }
+  function applyLogicResult(result: ReturnType<typeof runLogicGraph>) {
+    const componentUpdates = result.effects.filter(effect => effect.type === "set_component_property");
+    if (componentUpdates.length) updateComponents(current => result.effects.reduce((items, effect) => effect.type === "set_component_property" ? updateNested(items, effect.componentId, item => ({ ...item, props: { ...item.props, [effect.property]: effect.value } })) : items, current));
+    const messages = result.effects.filter(effect => effect.type === "show_message").map(effect => effect.message).filter(Boolean);
+    if (messages.length) setNotice(messages.join(" · "));
+    else if (componentUpdates.length) setNotice(`${componentUpdates.length} component update${componentUpdates.length === 1 ? "" : "s"} applied in Preview.`);
     else if (result.warnings.length && result.trace.length) setNotice(result.warnings[0]);
   }
   function toggleLayer(id: string) {
