@@ -398,3 +398,5 @@ button:focus-visible,[role="button"]:focus-visible,input:focus-visible,textarea:
 .logic-debug-inspector pre{max-height:180px;overflow:auto;margin:0;font-size:10px}
 
 .logic-breakpoint-toggle{display:flex;align-items:center;gap:9px;margin:12px 0;padding:10px 12px;border:1px solid #d5a05a55;border-radius:12px;background:#d5a05a12;color:var(--text-primary,#e9eaf0);font-size:12px}.logic-breakpoint-toggle input{accent-color:#d58b39;width:16px;height:16px}.logic-node.has-breakpoint{outline:2px solid #d58b39;outline-offset:3px}.logic-breakpoint-mark{display:inline-flex;align-items:center;justify-content:center;margin-left:6px;padding:2px 5px;border-radius:5px;background:#d58b39;color:#21170c;font-size:9px;font-weight:800;letter-spacing:.04em}
+
+.logic-node.breakpoint-paused{outline:3px solid #e8a34c;outline-offset:5px;box-shadow:0 0 0 8px #e8a34c22,0 12px 34px #0005;z-index:5}
