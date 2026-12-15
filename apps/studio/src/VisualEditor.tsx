@@ -286,12 +286,20 @@ export default function VisualEditor({ project: initialProject, theme, onToggleT
   }
   function applyLogicResult(result: ReturnType<typeof runLogicGraph>) {
     const componentUpdates = result.effects.filter(effect => effect.type === "set_component_property");
+    const navigation = result.effects.filter(effect => effect.type === "navigate").slice(-1)[0];
+    const destination = navigation ? projectRef.current.pages.find(page => page.id === navigation.pageId) : undefined;
+    const navigationWarning = navigation && !destination ? "Navigation blocked: destination page does not exist in this project." : "";
     const previousVariables = projectRef.current.variables ?? {};
-    const variablesChanged = JSON.stringify(previousVariables) !== JSON.stringify(result.variables);
+    const nextVariables = { ...result.variables };
+    if (navigation && destination) {
+      Object.keys(nextVariables).filter(key => key.startsWith("route.")).forEach(key => delete nextVariables[key]);
+      for (const [key, value] of Object.entries(navigation.params)) nextVariables["route." + key] = value;
+    }
+    const variablesChanged = JSON.stringify(previousVariables) !== JSON.stringify(nextVariables);
     if (componentUpdates.length || variablesChanged) {
       updateProject(current => ({
         ...current,
-        variables: result.variables,
+        variables: nextVariables,
         pages: current.pages.map(page => page.id === activePageId ? {
           ...page,
           components: componentUpdates.reduce((items, effect) => effect.type === "set_component_property" ? updateNested(items, effect.componentId, item => ({ ...item, props: { ...item.props, [effect.property]: effect.value } })) : items, page.components)
@@ -299,9 +307,11 @@ export default function VisualEditor({ project: initialProject, theme, onToggleT
         updatedAt: new Date().toISOString()
       }));
     }
+    if (destination) { setActivePageId(destination.id); setSelectedId(null); setNotice("Opened " + destination.name + ". Route parameters are available as $var.route.name."); }
     const messages = result.effects.filter(effect => effect.type === "show_message").map(effect => effect.message).filter(Boolean);
     if (messages.length) setNotice(messages.join(" · "));
-    else if (componentUpdates.length || variablesChanged) setNotice(String(componentUpdates.length) + " UI update(s) · " + String(Object.keys(result.variables).length) + " shared variable(s) saved.");
+    else if (navigationWarning) setNotice(navigationWarning);
+    else if (!destination && (componentUpdates.length || variablesChanged)) setNotice(String(componentUpdates.length) + " UI update(s) · " + String(Object.keys(nextVariables).length) + " shared variable(s) saved.");
     else if (result.warnings.length && result.trace.length) setNotice(result.warnings[0]);
   }
   function toggleLayer(id: string) {
