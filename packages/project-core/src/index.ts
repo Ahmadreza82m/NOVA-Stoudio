@@ -549,7 +549,7 @@ export function createLogicExecutionSession(
 }
 
 export function stepLogicExecutionSession(session: LogicExecutionSession): LogicExecutionSession {
-  if (session.paused || session.result.status === "completed" || session.result.status === "stopped" || session.stepBudget >= Math.max(1, Math.min(10000, Math.floor(session.input.maxSteps ?? 1000)))) return session;
+  if (session.paused || (session.stepBudget > 0 && (session.result.status === "completed" || session.result.status === "stopped")) || session.stepBudget >= Math.max(1, Math.min(10000, Math.floor(session.input.maxSteps ?? 1000)))) return session;
   return executeSessionBudget(session, session.stepBudget + 1);
 }
 
