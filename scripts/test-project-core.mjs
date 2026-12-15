@@ -246,3 +246,54 @@ const invalidComponentUpdateGraph = { ...componentUpdateGraph, nodes: componentU
 const invalidComponentUpdateRun = core.runLogicGraph(invalidComponentUpdateGraph, { eventName: "component.change", payload: { value: "ignored" } });
 assert.equal(invalidComponentUpdateRun.effects.length, 0, "unsupported component properties should not emit UI effects");
 assert.ok(invalidComponentUpdateRun.warnings.some(warning => warning.includes("Unsupported component property")), "unsupported component properties should produce a warning");
+
+
+const functionGraph = {
+  id: "fn-double-graph", name: "Return input", scope: "project",
+  nodes: [
+    { id: "fn-start", kind: "event", type: "function.invoke", label: "Invoke", position: { x: 0, y: 0 }, config: {} },
+    { id: "fn-return", kind: "action", type: "action.function_return", label: "Return amount", position: { x: 0, y: 0 }, config: { value: "$event.amount" } }
+  ],
+  edges: [{ id: "fn-edge", sourceNodeId: "fn-start", targetNodeId: "fn-return" }]
+};
+const returnFunction = { id: "fn-return-input", name: "Return input", parameters: ["amount"], graph: functionGraph };
+const functionCallerGraph = {
+  id: "function-caller", name: "Call function", scope: "page", pageId: project.pages[0].id,
+  nodes: [
+    { id: "caller-event", kind: "event", type: "component.click", label: "Tap", position: { x: 0, y: 0 }, config: {} },
+    { id: "caller-call", kind: "action", type: "action.function_call", label: "Call return function", position: { x: 0, y: 0 }, config: { functionId: returnFunction.id, args: { amount: "$event.amount" }, resultVariable: "answer" } }
+  ],
+  edges: [{ id: "caller-edge", sourceNodeId: "caller-event", targetNodeId: "caller-call" }]
+};
+const functionRun = core.runLogicGraph(functionCallerGraph, {
+  eventName: "component.click", payload: { amount: 42 }, variables: { shared: "preserved" }, functions: [returnFunction]
+});
+assert.equal(functionRun.variables.answer, 42, "function return values should be assigned to the caller's result variable");
+assert.equal(functionRun.variables.shared, "preserved", "function calls should preserve caller shared variables");
+assert.equal(functionRun.variables.local, undefined, "function-local variables must not leak into caller variables");
+assert.equal(functionRun.status, "completed", "valid function calls should complete");
+const missingFunctionRun = core.runLogicGraph(functionCallerGraph, { eventName: "component.click", payload: { amount: 42 }, functions: [] });
+assert.ok(missingFunctionRun.warnings.some(warning => warning.includes("missing function")), "missing function references should warn safely");
+const badFunctionArgsGraph = { ...functionCallerGraph, nodes: functionCallerGraph.nodes.map(node => node.id === "caller-call" ? { ...node, config: { ...node.config, args: {} } } : node) };
+const badFunctionArgsRun = core.runLogicGraph(badFunctionArgsGraph, { eventName: "component.click", functions: [returnFunction] });
+assert.ok(badFunctionArgsRun.warnings.some(warning => warning.includes("every declared parameter")), "missing function arguments should be rejected");
+const recursiveFunction = {
+  id: "fn-recursive", name: "Recursive", parameters: [],
+  graph: {
+    id: "fn-recursive-graph", name: "Recursive body", scope: "project",
+    nodes: [
+      { id: "recursive-event", kind: "event", type: "function.invoke", label: "Invoke", position: { x: 0, y: 0 }, config: {} },
+      { id: "recursive-call", kind: "action", type: "action.function_call", label: "Call itself", position: { x: 0, y: 0 }, config: { functionId: "fn-recursive", args: {} } }
+    ],
+    edges: [{ id: "recursive-edge", sourceNodeId: "recursive-event", targetNodeId: "recursive-call" }]
+  }
+};
+const recursionRun = core.runLogicGraph({ ...functionCallerGraph, nodes: functionCallerGraph.nodes.map(node => node.id === "caller-call" ? { ...node, config: { ...node.config, functionId: "fn-recursive", args: {} } } : node) }, { eventName: "component.click", functions: [recursiveFunction] });
+assert.ok(recursionRun.warnings.some(warning => warning.includes("Recursive function call blocked")), "recursive function calls should be blocked");
+const functionProject = structuredClone(project);
+functionProject.functions = [returnFunction];
+assert.deepEqual(core.validateProject(functionProject), [], "valid project functions should pass validation");
+assert.deepEqual(core.parseProjectFile(core.serializeProject(functionProject)).functions, functionProject.functions, "function definitions should survive project export/import");
+const duplicateFunctionProject = structuredClone(functionProject);
+duplicateFunctionProject.functions.push({ ...returnFunction, id: "fn-another" });
+assert.ok(core.validateProject(duplicateFunctionProject).some(message => message.includes("Duplicate function name")), "duplicate function names should be rejected");
