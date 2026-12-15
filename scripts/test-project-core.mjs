@@ -383,3 +383,9 @@ assert.ok(voidRun.warnings.some(warning => warning.includes("declared void retur
 const invalidReturnProject = structuredClone(functionProject);
 invalidReturnProject.functions[0].returnType = "object";
 assert.ok(core.validateProject(invalidReturnProject).some(message => message.includes("invalid return type")), "function return types must be validated");
+
+assert.ok(Array.isArray(typedFunctionRun.debugSteps), "runtime results should expose structured debugger snapshots");
+assert.ok(typedFunctionRun.debugSteps.length >= 2, "the debugger should record each executed function node");
+assert.ok(typedFunctionRun.debugSteps.every(step => typeof step.nodeId === "string" && typeof step.nodeLabel === "string" && step.variables && typeof step.warningCount === "number"), "debugger snapshots should include node metadata, variables and warning counts");
+assert.equal(typedFunctionRun.debugSteps[0].via, "event", "debugger snapshots should preserve the incoming execution port");
+assert.ok(wrongReturnRun.warnings.length > 0, "debugger-compatible results should retain runtime warnings");
