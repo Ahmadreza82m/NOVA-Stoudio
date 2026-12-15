@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Columns2, Copy, Eye, Image, Info, Layers3, LayoutGrid, Moon, MousePointer2, Plus, Save, Smartphone, Sun, Trash2, Type, RectangleHorizontal, Undo2, Redo2, Workflow } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { runLogicGraph } from "@nova/project-core";
-import type { LogicRuntimeResult, NovaComponent, NovaProject } from "@nova/project-core";
+import type { NovaComponent, NovaProject } from "@nova/project-core";
 import { assetRepository, projectRepository } from "./lib/projectRepository";
 
 type Props = { project: NovaProject; theme: "light" | "dark"; onToggleTheme: () => void; onBack: () => void; onOpenLogic: () => void };
@@ -221,7 +221,6 @@ export default function VisualEditor({ project: initialProject, theme, onToggleT
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(true);
   const [notice, setNotice] = useState("");
-  const [lastComponentEvent, setLastComponentEvent] = useState<LogicRuntimeResult | null>(null);
   const [zoom, setZoom] = useState(100);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [collapsedLayerIds, setCollapsedLayerIds] = useState<Set<string>>(new Set());
@@ -270,7 +269,6 @@ export default function VisualEditor({ project: initialProject, theme, onToggleT
     if (!pageGraph) return;
     const eventName = typeof component.props.onClickEvent === "string" && component.props.onClickEvent.trim() ? component.props.onClickEvent.trim() : "component.click";
     const result = runLogicGraph(pageGraph, { eventName, payload: { componentId: component.id, componentType: component.type, text: typeof component.props.text === "string" ? component.props.text : "" } });
-    setLastComponentEvent(result);
     if (result.effects.length) setNotice(result.effects.map(effect => effect.message).filter(Boolean).join(" · ") || "Component event executed.");
     else if (result.warnings.length && result.trace.length) setNotice(result.warnings[0]);
   }
