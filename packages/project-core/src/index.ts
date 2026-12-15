@@ -352,10 +352,13 @@ export function runLogicGraph(graph: NovaLogicGraph, input: LogicRuntimeInput): 
         else effects.push({ type: "set_component_property", componentId, property, value: runtimeValue(node.config.value, variables, input.payload ?? {}), nodeId: node.id });
       } else if (node.type === "action.navigate") {
         const pageId = typeof node.config.pageId === "string" ? node.config.pageId.trim() : "";
-        const rawParams = node.config.params;
+        let rawParams: unknown = node.config.params;
         const params: Record<string, LogicRuntimeValue> = {};
         let paramsValid = true;
-        if (rawParams !== undefined && rawParams !== null) {
+        if (typeof rawParams === "string") {
+          try { rawParams = JSON.parse(rawParams); } catch { paramsValid = false; }
+        }
+        if (rawParams !== undefined && rawParams !== null && paramsValid) {
           if (typeof rawParams !== "object" || Array.isArray(rawParams)) paramsValid = false;
           else for (const [key, value] of Object.entries(rawParams as Record<string, unknown>)) {
             if (!key.trim() || key.length > 128 || (value !== null && !["string", "number", "boolean"].includes(typeof value))) { paramsValid = false; break; }
