@@ -356,3 +356,30 @@ assert.ok(wrongTypeRun.warnings.some(warning => warning.includes("parameter type
 const invalidDefaultProject = structuredClone(functionProject);
 invalidDefaultProject.functions[0].parameterSchema = [{ name: "amount", type: "number", required: false, defaultValue: "not a number" }];
 assert.ok(core.validateProject(invalidDefaultProject).some(message => message.includes("default value with the wrong type")), "parameter defaults must match their declared type");
+
+const typedReturnFunction = { ...typedFunction, returnType: "number" };
+const typedReturnRun = core.runLogicGraph(typedCallerGraph, {
+  eventName: "component.click", functions: [typedReturnFunction]
+});
+assert.equal(typedReturnRun.variables.typedResult, 7, "declared numeric function returns should pass type validation");
+const wrongReturnFunction = {
+  ...typedFunction,
+  returnType: "number",
+  graph: {
+    ...typedFunction.graph,
+    nodes: typedFunction.graph.nodes.map(node => node.id === "fn-return" ? { ...node, config: { value: "seven" } } : node)
+  }
+};
+const wrongReturnRun = core.runLogicGraph(typedCallerGraph, {
+  eventName: "component.click", functions: [wrongReturnFunction]
+});
+assert.ok(wrongReturnRun.warnings.some(warning => warning.includes("declared number return type")), "mismatched function return values should produce a warning");
+assert.equal(wrongReturnRun.variables.typedResult, undefined, "mismatched function returns must not populate the caller result variable");
+const voidFunction = { ...typedFunction, returnType: "void" };
+const voidRun = core.runLogicGraph(typedCallerGraph, {
+  eventName: "component.click", functions: [voidFunction]
+});
+assert.ok(voidRun.warnings.some(warning => warning.includes("declared void return type")), "void functions should reject explicit return values");
+const invalidReturnProject = structuredClone(functionProject);
+invalidReturnProject.functions[0].returnType = "object";
+assert.ok(core.validateProject(invalidReturnProject).some(message => message.includes("invalid return type")), "function return types must be validated");
