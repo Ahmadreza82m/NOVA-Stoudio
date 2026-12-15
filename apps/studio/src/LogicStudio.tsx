@@ -112,7 +112,8 @@ export default function LogicStudio({ project: initialProject, theme, onToggleTh
     updateGraph(current => ({ ...current, nodes: current.nodes.map(node => node.id === selected.id ? { ...node, config: { ...node.config, [key]: value } } : node) }));
   }
   function runPreview() {
-    if (!graph) { setRuntimeResult({ status: "stopped", steps: 0, variables: {}, effects: [], trace: [], warnings: ["Add nodes and connect a flow before running preview."] }); return; }
+    setSelectedDebugStep(null);
+    if (!graph) { setRuntimeResult({ status: "stopped", steps: 0, variables: {}, effects: [], trace: [], debugSteps: [], warnings: ["Add nodes and connect a flow before running preview."] }); return; }
     let payload: Record<string, string | number | boolean | null>;
     try {
       const parsed: unknown = JSON.parse(eventPayload);
@@ -120,7 +121,7 @@ export default function LogicStudio({ project: initialProject, theme, onToggleTh
       if (Object.values(parsed).some(value => value !== null && !["string", "number", "boolean"].includes(typeof value))) throw new Error("Payload values must be text, numbers, booleans, or null.");
       payload = parsed as Record<string, string | number | boolean | null>;
     } catch (error) {
-      setRuntimeResult({ status: "stopped", steps: 0, variables: {}, effects: [], trace: [], warnings: [error instanceof Error ? error.message : "Invalid event payload."] });
+      setRuntimeResult({ status: "stopped", steps: 0, variables: {}, effects: [], trace: [], debugSteps: [], warnings: [error instanceof Error ? error.message : "Invalid event payload."] });
       return;
     }
     const result = runLogicGraph(graph, { eventName: activeFunction ? "function.invoke" : eventName.trim(), payload, variables: activeFunction ? {} : project.variables ?? {}, routeParams: activeFunction ? {} : project.routeParams ?? {}, functions: project.functions ?? [] });
