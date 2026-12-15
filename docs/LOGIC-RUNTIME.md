@@ -16,9 +16,11 @@ The project core includes a deterministic interpreter for a deliberately limited
 - Condition nodes compare `config.left` and `config.right` using `equals`, `not_equals`, `greater_than`, `less_than`, `contains`, or `truthy`. Edges leave through `true` / `then` or `false` / `else` source ports.
 - Variable nodes with type `variable.set` assign `config.value` to `config.name`.
 - Action nodes with type `action.set_variable` assign a variable.
-- Action nodes with type `action.show_message` emit a `show_message` effect. The host UI is responsible for presenting that effect.
+- Action nodes with type `action.show_message` emit a `show_message` effect.
+- Action nodes with type `action.set_component_property` emit a safe component update effect. Configure `componentId`, `property`, and `value`; supported properties are `text`, `value`, `placeholder`, `color`, `background`, `opacity`, and `fontSize`. Values can use `$event.key` or `$var.key`.
+- The Design preview host applies component update effects to the matching component, including nested components. Logic Studio provides a component picker for the current page.
 - `$event.key` and `$var.key` resolve primitive values. Other values are treated as literals when primitive.
 
 ## Safety and current boundaries
 
-Execution is bounded by a step limit. No dynamic code, network request, filesystem access, or Android API is invoked. Custom functions and unknown actions produce warnings rather than executing. The current editor does not yet expose a complete runtime preview/effect host; that integration and UI component bindings remain follow-up work in Phase 3.2–3.4.
+Execution is bounded by a step limit. No dynamic code, network request, filesystem access, or Android API is invoked. Custom functions and unknown actions produce warnings rather than executing. The current runtime host applies supported component-property effects in the Design preview. Effects do not invoke native Android APIs; device-specific behavior and a complete native runtime remain part of later phases.
