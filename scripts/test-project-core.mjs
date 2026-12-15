@@ -205,6 +205,20 @@ const componentUpdateGraph = {
 };
 const componentUpdateRun = core.runLogicGraph(componentUpdateGraph, { eventName: "component.change", payload: { value: "Hello from input" } });
 assert.deepEqual(componentUpdateRun.effects, [{ type: "set_component_property", componentId: "title-1", property: "text", value: "Hello from input", nodeId: "update-title" }], "component update actions should resolve event values into safe UI effects");
+const navigationGraph = {
+  id: "navigation-graph", name: "Navigate between pages", scope: "page", pageId: project.pages[0].id,
+  nodes: [
+    { id: "navigate-event", kind: "event", type: "component.click", label: "Tap", position: { x: 0, y: 0 }, config: {} },
+    { id: "navigate-action", kind: "action", type: "action.navigate", label: "Open details", position: { x: 0, y: 0 }, config: { pageId: "details-page", params: JSON.stringify({ userId: "$event.userId", greeting: "$var.greeting", tab: "profile" }) } }
+  ],
+  edges: [{ id: "navigate-edge", sourceNodeId: "navigate-event", targetNodeId: "navigate-action" }]
+};
+const navigationRun = core.runLogicGraph(navigationGraph, { eventName: "component.click", payload: { userId: "user-42" }, variables: { greeting: "Welcome" } });
+assert.deepEqual(navigationRun.effects, [{ type: "navigate", pageId: "details-page", params: { userId: "user-42", greeting: "Welcome", tab: "profile" }, nodeId: "navigate-action" }], "navigation should emit a destination and resolve route parameters safely");
+const invalidNavigationGraph = { ...navigationGraph, nodes: navigationGraph.nodes.map(node => node.id === "navigate-action" ? { ...node, config: { ...node.config, params: "{broken" } } : node) };
+const invalidNavigationRun = core.runLogicGraph(invalidNavigationGraph, { eventName: "component.click" });
+assert.equal(invalidNavigationRun.effects.length, 0, "invalid navigation JSON must not emit a navigation effect");
+assert.ok(invalidNavigationRun.warnings.some(warning => warning.includes("parameters")), "invalid navigation parameters should produce a warning");
 const invalidComponentUpdateGraph = { ...componentUpdateGraph, nodes: componentUpdateGraph.nodes.map(node => node.id === "update-title" ? { ...node, config: { ...node.config, property: "onClick" } } : node) };
 const invalidComponentUpdateRun = core.runLogicGraph(invalidComponentUpdateGraph, { eventName: "component.change", payload: { value: "ignored" } });
 assert.equal(invalidComponentUpdateRun.effects.length, 0, "unsupported component properties should not emit UI effects");
