@@ -389,3 +389,27 @@ assert.ok(typedFunctionRun.debugSteps.length >= 2, "the debugger should record e
 assert.ok(typedFunctionRun.debugSteps.every(step => typeof step.nodeId === "string" && typeof step.nodeLabel === "string" && step.variables && typeof step.warningCount === "number"), "debugger snapshots should include node metadata, variables and warning counts");
 assert.equal(typedFunctionRun.debugSteps[0].via, "event", "debugger snapshots should preserve the incoming execution port");
 assert.ok(wrongReturnRun.warnings.length > 0, "debugger-compatible results should retain runtime warnings");
+
+
+const debugGraph = {
+  id: "debug-session", name: "Debug session", scope: "page", pageId: "page",
+  nodes: [
+    { id: "dbg-event", kind: "event", type: "event.start", label: "Start", position: { x: 0, y: 0 }, config: {} },
+    { id: "dbg-one", kind: "action", type: "action.set_variable", label: "Set one", position: { x: 0, y: 0 }, config: { name: "count", value: 1 } },
+    { id: "dbg-two", kind: "action", type: "action.set_variable", label: "Set two", position: { x: 0, y: 0 }, config: { name: "count", value: 2 } }
+  ],
+  edges: [
+    { id: "dbg-e1", sourceNodeId: "dbg-event", targetNodeId: "dbg-one" },
+    { id: "dbg-e2", sourceNodeId: "dbg-one", targetNodeId: "dbg-two" }
+  ]
+};
+let debugSession = core.createLogicExecutionSession(debugGraph, { eventName: "event.start" }, ["dbg-one"]);
+assert.equal(debugSession.paused, true, "debug sessions should pause when a breakpoint node is reached");
+assert.equal(debugSession.hitBreakpointId, "dbg-one", "debug sessions should report the reached breakpoint");
+assert.equal(debugSession.result.variables.count, 1, "breakpoint pause should preserve the executed node state");
+debugSession = core.continueLogicExecutionSession(debugSession);
+assert.equal(debugSession.result.variables.count, 2, "continue should resume beyond the reached breakpoint");
+assert.equal(debugSession.result.status, "completed", "continue should finish the graph");
+const resetSession = core.resetLogicExecutionSession(debugSession);
+assert.equal(resetSession.stepBudget, 1, "reset should return to the initial execution position");
+assert.equal(resetSession.result.variables.count, undefined, "reset should restore the initial variable snapshot");
