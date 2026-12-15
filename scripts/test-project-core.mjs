@@ -156,3 +156,30 @@ oversizedLogicGraph.logicGraphs[0].nodes = Array.from({ length: 501 }, (_, index
 assert.ok(core.validateProject(oversizedLogicGraph).some(message => message.includes("exceeds 500 nodes")), "logic graphs over the node limit should be rejected");
 
 console.log("NOVA Project Core checks passed (33 assertion groups).");
+
+
+const runtimeGraph = {
+  id: "runtime-graph", name: "Runtime flow", scope: "page", pageId: project.pages[0].id,
+  nodes: [
+    { id: "start", kind: "event", type: "screen.open", label: "Open", position: { x: 0, y: 0 }, config: {} },
+    { id: "check", kind: "condition", type: "condition.compare", label: "Check", position: { x: 0, y: 0 }, config: { left: "$event.role", right: "admin", operator: "equals" } },
+    { id: "yes", kind: "action", type: "action.show_message", label: "Allowed", position: { x: 0, y: 0 }, config: { message: "Welcome admin" } },
+    { id: "no", kind: "variable", type: "variable.set", label: "Denied", position: { x: 0, y: 0 }, config: { name: "access", value: false } }
+  ],
+  edges: [
+    { id: "r1", sourceNodeId: "start", targetNodeId: "check" },
+    { id: "r2", sourceNodeId: "check", targetNodeId: "yes", sourcePort: "true" },
+    { id: "r3", sourceNodeId: "check", targetNodeId: "no", sourcePort: "false" }
+  ]
+};
+const allowedRun = core.runLogicGraph(runtimeGraph, { eventName: "screen.open", payload: { role: "admin" } });
+assert.equal(allowedRun.status, "completed", "supported graph should complete");
+assert.deepEqual(allowedRun.effects, [{ type: "show_message", message: "Welcome admin", nodeId: "yes" }], "true condition branch should emit the configured message");
+assert.equal(allowedRun.variables.access, undefined, "false branch should not run when condition passes");
+const deniedRun = core.runLogicGraph(runtimeGraph, { eventName: "screen.open", payload: { role: "guest" } });
+assert.equal(deniedRun.variables.access, false, "false condition branch should set the variable");
+assert.equal(deniedRun.effects.length, 0, "inactive condition branch should not emit effects");
+assert.equal(core.runLogicGraph(runtimeGraph, { eventName: "unknown" }).status, "stopped", "unmatched events should stop safely");
+const cyclicGraph = { ...runtimeGraph, edges: [...runtimeGraph.edges, { id: "cycle", sourceNodeId: "no", targetNodeId: "check", sourcePort: "next" }] };
+const limitedRun = core.runLogicGraph(cyclicGraph, { eventName: "screen.open", payload: { role: "guest" }, maxSteps: 5 });
+assert.equal(limitedRun.status, "limit_reached", "cyclic graphs should be bounded by the step limit");
