@@ -15,6 +15,14 @@ const core = await import(moduleUrl);
 const project = core.createEmptyProject("Core verification");
 assert.deepEqual(core.validateProject(project), [], "new projects should pass validation");
 
+const projectWithSharedVariables = structuredClone(project);
+projectWithSharedVariables.variables = { sessionCount: 3, isSignedIn: true, displayName: "NOVA" };
+assert.deepEqual(core.validateProject(projectWithSharedVariables), [], "projects should accept primitive shared variables");
+const invalidSharedVariables = structuredClone(project);
+invalidSharedVariables.variables = { invalid: { nested: true } };
+assert.ok(core.validateProject(invalidSharedVariables).some(message => message.includes("must be a primitive value")), "nested objects should be rejected as shared variable values");
+assert.deepEqual(core.parseProjectFile(core.serializeProject(projectWithSharedVariables)).variables, projectWithSharedVariables.variables, "shared variables should survive project export and import");
+
 const serialized = core.serializeProject(project);
 assert.deepEqual(core.parseProjectFile(serialized), project, "project envelope should round-trip");
 
@@ -176,6 +184,9 @@ const allowedRun = core.runLogicGraph(runtimeGraph, { eventName: "screen.open", 
 assert.equal(allowedRun.status, "completed", "supported graph should complete");
 assert.deepEqual(allowedRun.effects, [{ type: "show_message", message: "Welcome admin", nodeId: "yes" }], "true condition branch should emit the configured message");
 assert.equal(allowedRun.variables.access, undefined, "false branch should not run when condition passes");
+const seededVariableRun = core.runLogicGraph(runtimeGraph, { eventName: "screen.open", payload: { role: "admin" }, variables: { sessionCount: 4, profileName: "Alex" } });
+assert.equal(seededVariableRun.variables.sessionCount, 4, "runtime should receive previously saved project variables");
+assert.equal(seededVariableRun.variables.profileName, "Alex", "runtime should preserve shared values not changed by this graph");
 const deniedRun = core.runLogicGraph(runtimeGraph, { eventName: "screen.open", payload: { role: "guest" } });
 assert.equal(deniedRun.variables.access, false, "false condition branch should set the variable");
 assert.equal(deniedRun.effects.length, 0, "inactive condition branch should not emit effects");
