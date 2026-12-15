@@ -425,7 +425,11 @@ assert.equal(resetSession.result.debugSteps.length, 0, "reset should clear the e
 const firstStepContinue = core.continueLogicExecutionSession(resetSession);
 assert.equal(firstStepContinue.result.status, "completed", "Continue should also work from a fresh reset session");
 const cappedSession = core.createLogicExecutionSession(debugGraph, { eventName: "event.start", maxSteps: 2 });
+assert.equal(cappedSession.maxSteps, 2, "debug sessions should retain the configured maximum step budget");
 const cappedResult = core.continueLogicExecutionSession(cappedSession);
 assert.equal(cappedResult.stepBudget, 2, "Continue should respect the configured maximum step budget");
 assert.equal(cappedResult.result.status, "limit_reached", "the debugger should report when the configured execution budget is exhausted");
 assert.equal(core.stepLogicExecutionSession(cappedResult), cappedResult, "Step should not advance beyond the configured execution budget");
+const cappedReset = core.resetLogicExecutionSession(cappedResult);
+assert.equal(cappedReset.maxSteps, 2, "Reset should preserve the configured maximum step budget");
+assert.equal(core.continueLogicExecutionSession(cappedReset).stepBudget, 2, "Continue after Reset should still respect the configured maximum step budget");
