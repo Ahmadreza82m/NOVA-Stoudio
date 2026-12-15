@@ -7,7 +7,7 @@ The project core includes a deterministic interpreter for a deliberately limited
 `runLogicGraph(graph, input)` accepts:
 - `eventName`: exact event node type or `config.eventName` to trigger.
 - `payload`: primitive event values, addressable as `$event.name`.
-- `variables`: initial primitive variables, addressable as `$var.name`.
+- `variables`: initial primitive variables, addressable as `$var.name`. NOVA stores these on the project as shared variables, so values survive page changes, editor navigation, and project export/import.
 - `maxSteps`: optional execution bound (1–10,000; default 1,000).
 
 ## Supported behavior
@@ -20,7 +20,8 @@ The project core includes a deterministic interpreter for a deliberately limited
 - Action nodes with type `action.set_component_property` emit a safe component update effect. Configure `componentId`, `property`, and `value`; supported properties are `text`, `value`, `placeholder`, `color`, `background`, `opacity`, and `fontSize`. Values can use `$event.key` or `$var.key`.
 - The Design preview host applies component update effects to the matching component, including nested components. Logic Studio provides a component picker for the current page.
 - `$event.key` and `$var.key` resolve primitive values. Other values are treated as literals when primitive.
+- Logic events from every page receive the same project-level variable store. Variable assignments are persisted back into the project and are available to later events on other pages.
 
 ## Safety and current boundaries
 
-Execution is bounded by a step limit. No dynamic code, network request, filesystem access, or Android API is invoked. Custom functions and unknown actions produce warnings rather than executing. The current runtime host applies supported component-property effects in the Design preview. Effects do not invoke native Android APIs; device-specific behavior and a complete native runtime remain part of later phases.
+Execution is bounded by a step limit. No dynamic code, network request, filesystem access, or Android API is invoked. Custom functions and unknown actions produce warnings rather than executing. The current runtime host applies supported component-property effects in the Design preview. Project variables are limited to primitive values (text, number, boolean, or null) and are validated before project serialization. Effects do not invoke native Android APIs; device-specific behavior and a complete native runtime remain part of later phases.
