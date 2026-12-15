@@ -107,7 +107,7 @@ export default function LogicStudio({ project: initialProject, theme, onToggleTh
       setRuntimeResult({ status: "stopped", steps: 0, variables: {}, effects: [], trace: [], warnings: [error instanceof Error ? error.message : "Invalid event payload."] });
       return;
     }
-    const result = runLogicGraph(graph, { eventName: eventName.trim(), payload, variables: project.variables ?? {} });
+    const result = runLogicGraph(graph, { eventName: eventName.trim(), payload, variables: project.variables ?? {}, routeParams: project.routeParams ?? {} });
     setRuntimeResult(result);
     if (JSON.stringify(project.variables ?? {}) !== JSON.stringify(result.variables)) {
       setProject(current => ({ ...current, variables: result.variables, updatedAt: new Date().toISOString() }));
