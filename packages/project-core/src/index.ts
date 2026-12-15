@@ -502,3 +502,70 @@ export function runLogicGraph(graph: NovaLogicGraph, input: LogicRuntimeInput): 
   }
   return { status, steps, variables, effects, trace, debugSteps, warnings, ...(returnValue !== undefined ? { returnValue } : {}) };
 }
+
+
+export interface LogicExecutionSession {
+  graph: NovaLogicGraph;
+  input: LogicRuntimeInput;
+  breakpointNodeIds: string[];
+  stepBudget: number;
+  paused: boolean;
+  hitBreakpointId?: string;
+  result: LogicRuntimeResult;
+}
+const executeSessionBudget = (session: LogicExecutionSession, budget: number): LogicExecutionSession => {
+  const previousCount = session.result.debugSteps.length;
+  const result = runLogicGraph(session.graph, { ...session.input, maxSteps: budget });
+  const newlyExecuted = result.debugSteps.slice(previousCount);
+  const hit = newlyExecuted.find(step => session.breakpointNodeIds.includes(step.nodeId));
+  return {
+    ...session,
+    stepBudget: budget,
+    result,
+    paused: Boolean(hit),
+    ...(hit ? { hitBreakpointId: hit.nodeId } : { hitBreakpointId: undefined })
+  };
+};
+
+/**
+ * Replay-backed debugger session. Each step deterministically replays the graph
+ * with a larger execution budget; externally it preserves step/continue semantics
+ * without mutating the graph or exposing executable user code.
+ */
+export function createLogicExecutionSession(
+  graph: NovaLogicGraph,
+  input: LogicRuntimeInput,
+  breakpointNodeIds: string[] = []
+): LogicExecutionSession {
+  const initial: LogicExecutionSession = {
+    graph,
+    input: { ...input, maxSteps: undefined },
+    breakpointNodeIds: [...new Set(breakpointNodeIds)],
+    stepBudget: 0,
+    paused: false,
+    result: { status: "stopped", steps: 0, variables: { ...(input.variables ?? {}) }, effects: [], trace: [], debugSteps: [], warnings: [] }
+  };
+  return stepLogicExecutionSession(initial);
+}
+
+export function stepLogicExecutionSession(session: LogicExecutionSession): LogicExecutionSession {
+  if (session.paused || session.result.status === "completed" || session.result.status === "stopped" || session.stepBudget >= Math.max(1, Math.min(10000, Math.floor(session.input.maxSteps ?? 1000)))) return session;
+  return executeSessionBudget(session, session.stepBudget + 1);
+}
+
+export function continueLogicExecutionSession(session: LogicExecutionSession): LogicExecutionSession {
+  let current = session;
+  if (current.paused) current = { ...current, paused: false, hitBreakpointId: undefined };
+  const max = Math.max(1, Math.min(10000, Math.floor(current.input.maxSteps ?? 1000)));
+  while (current.stepBudget < max && current.result.status !== "completed" && current.result.status !== "stopped") {
+    const next = stepLogicExecutionSession(current);
+    if (next === current) break;
+    current = next;
+    if (current.paused) break;
+  }
+  return current;
+}
+
+export function resetLogicExecutionSession(session: LogicExecutionSession): LogicExecutionSession {
+  return createLogicExecutionSession(session.graph, session.input, session.breakpointNodeIds);
+}
