@@ -326,6 +326,7 @@ export interface LogicRuntimeInput {
   functions?: NovaLogicFunction[];
   callStack?: string[];
   maxFunctionDepth?: number;
+  functionPath?: string[];
 }
 export type LogicRuntimeEffect =
   | { type: "show_message"; message: string; nodeId: string }
@@ -339,6 +340,7 @@ export interface LogicRuntimeDebugStep {
   via: string;
   variables: Record<string, LogicRuntimeValue>;
   warningCount: number;
+  functionPath: string[];
 }
 export interface LogicRuntimeResult {
   status: "completed" | "stopped" | "limit_reached";
@@ -392,6 +394,7 @@ export function runLogicGraph(graph: NovaLogicGraph, input: LogicRuntimeInput): 
     const node = byId.get(current.nodeId);
     if (!node) { warnings.push("A connection points to a missing node."); continue; }
     steps += 1;
+    const nodeStep = steps;
     trace.push(node.id);
     const warningCountBeforeNode = warnings.length;
     let allowedPorts: string[] | null = null;
@@ -465,12 +468,12 @@ export function runLogicGraph(graph: NovaLogicGraph, input: LogicRuntimeInput): 
           }
           if (!validArgs) warnings.push("Function call arguments are invalid: check required values and parameter types.");
           else {
-            const nested = runLogicGraph(target.graph, { eventName: "function.invoke", payload: args, variables: {}, routeParams: input.routeParams ?? {}, maxSteps: Math.max(1, maxSteps - steps), functions: input.functions, callStack: [...(input.callStack ?? []), functionId], maxFunctionDepth: input.maxFunctionDepth });
+            const nested = runLogicGraph(target.graph, { eventName: "function.invoke", payload: args, variables: {}, routeParams: input.routeParams ?? {}, maxSteps: Math.max(1, maxSteps - steps), functions: input.functions, callStack: [...(input.callStack ?? []), functionId], maxFunctionDepth: input.maxFunctionDepth, functionPath: [...(input.functionPath ?? []), functionId] });
             steps += nested.steps;
             effects.push(...nested.effects);
             warnings.push(...nested.warnings);
             trace.push(...nested.trace);
-            debugSteps.push(...nested.debugSteps);
+            debugSteps.push(...nested.debugSteps.map(step => ({ ...step, step: nodeStep + step.step, functionPath: [...(input.functionPath ?? []), functionId, ...(step.functionPath ?? [])] })));
             if (nested.status === "limit_reached") status = "limit_reached";
             const declaredReturn = target.returnType;
             const hasReturn = nested.returnValue !== undefined;
@@ -484,13 +487,14 @@ export function runLogicGraph(graph: NovaLogicGraph, input: LogicRuntimeInput): 
       } else warnings.push("Unsupported action: " + node.type);
     } else if (node.kind === "function") warnings.push("Custom function nodes are not executable yet: " + node.id);
     debugSteps.push({
-      step: steps,
+      step: nodeStep,
       nodeId: node.id,
       nodeLabel: node.label || node.type,
       nodeType: node.type,
       via: current.via,
       variables: { ...variables },
-      warningCount: warnings.length - warningCountBeforeNode
+      warningCount: warnings.length - warningCountBeforeNode,
+      functionPath: [...(input.functionPath ?? [])]
     });
     const next = outgoing.get(node.id) ?? [];
     for (const edge of next) {
@@ -500,6 +504,7 @@ export function runLogicGraph(graph: NovaLogicGraph, input: LogicRuntimeInput): 
       queue.push({ nodeId: edge.targetNodeId, via: port });
     }
   }
+  debugSteps.sort((left, right) => left.step - right.step);
   return { status, steps, variables, effects, trace, debugSteps, warnings, ...(returnValue !== undefined ? { returnValue } : {}) };
 }
 
