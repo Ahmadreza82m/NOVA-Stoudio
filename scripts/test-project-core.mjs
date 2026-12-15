@@ -323,3 +323,36 @@ const limitedFunctionRun = core.runLogicGraph(functionCallerGraph, {
   eventName: "component.click", payload: { amount: 42 }, functions: [returnFunction], maxSteps: 2
 });
 assert.equal(limitedFunctionRun.status, "limit_reached", "nested function work must respect the caller's remaining step budget");
+
+const typedFunction = {
+  ...returnFunction,
+  id: "fn-typed",
+  name: "Typed inputs",
+  parameters: ["count", "enabled", "label"],
+  parameterSchema: [
+    { name: "count", type: "number", required: true },
+    { name: "enabled", type: "boolean", required: false, defaultValue: true },
+    { name: "label", type: "string", required: false, defaultValue: "default label" }
+  ],
+  graph: {
+    ...functionGraph,
+    nodes: functionGraph.nodes.map(node => node.id === "fn-return" ? { ...node, config: { value: "$event.count" } } : node)
+  }
+};
+const typedCallerGraph = {
+  ...functionCallerGraph,
+  nodes: functionCallerGraph.nodes.map(node => node.id === "caller-call" ? {
+    ...node, config: { functionId: typedFunction.id, args: { count: 7 }, resultVariable: "typedResult" }
+  } : node)
+};
+const typedFunctionRun = core.runLogicGraph(typedCallerGraph, {
+  eventName: "component.click", functions: [typedFunction]
+});
+assert.equal(typedFunctionRun.variables.typedResult, 7, "typed function arguments should accept the declared number type");
+const wrongTypeRun = core.runLogicGraph({ ...typedCallerGraph, nodes: typedCallerGraph.nodes.map(node => node.id === "caller-call" ? { ...node, config: { ...node.config, args: { count: "7" } } } : node) }, {
+  eventName: "component.click", functions: [typedFunction]
+});
+assert.ok(wrongTypeRun.warnings.some(warning => warning.includes("parameter types")), "function arguments with the wrong type should be rejected");
+const invalidDefaultProject = structuredClone(functionProject);
+invalidDefaultProject.functions[0].parameterSchema = [{ name: "amount", type: "number", required: false, defaultValue: "not a number" }];
+assert.ok(core.validateProject(invalidDefaultProject).some(message => message.includes("default value with the wrong type")), "parameter defaults must match their declared type");
