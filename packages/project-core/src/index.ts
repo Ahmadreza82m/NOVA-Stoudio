@@ -43,7 +43,7 @@ export interface NovaLogicGraph {
   edges: NovaLogicEdge[];
 }
 export interface NovaLogicParameter { name: string; type: "string" | "number" | "boolean"; required?: boolean; defaultValue?: string | number | boolean }
-export interface NovaLogicFunction { id: string; name: string; parameters: string[]; parameterSchema?: NovaLogicParameter[]; graph: NovaLogicGraph }
+export interface NovaLogicFunction { id: string; name: string; parameters: string[]; parameterSchema?: NovaLogicParameter[]; returnType?: "string" | "number" | "boolean" | "void"; graph: NovaLogicGraph }
 export interface NovaResource { id: string; kind: "image" | "icon" | "font" | "file"; name: string; path: string }
 export interface ProjectEnvelope { format: "nova-studio-project"; formatVersion: 1; project: NovaProject; assets?: PortableProjectAsset[] }
 
@@ -148,6 +148,7 @@ export function validateProject(value: unknown): string[] {
           if (typeof parameter !== "string" || !/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(parameter) || parameterNames.has(parameter)) errors.push("Function " + item.name + " has an invalid or duplicate parameter.");
           else parameterNames.add(parameter);
         });
+        if (item.returnType !== undefined && !["string", "number", "boolean", "void"].includes(String(item.returnType))) errors.push("Function " + item.name + " has an invalid return type.");
         if (item.parameterSchema !== undefined) {
           if (!Array.isArray(item.parameterSchema) || item.parameterSchema.length > 32) errors.push("Function " + item.name + " has an invalid parameter schema.");
           else {
@@ -458,8 +459,12 @@ export function runLogicGraph(graph: NovaLogicGraph, input: LogicRuntimeInput): 
             warnings.push(...nested.warnings);
             trace.push(...nested.trace);
             if (nested.status === "limit_reached") status = "limit_reached";
+            const declaredReturn = target.returnType;
+            const hasReturn = nested.returnValue !== undefined;
+            const returnMatches = !declaredReturn || (declaredReturn === "void" ? !hasReturn : hasReturn && typeof nested.returnValue === declaredReturn);
+            if (!returnMatches) warnings.push("Function " + target.name + " returned a value that does not match its declared " + declaredReturn + " return type.");
             const resultName = typeof node.config.resultVariable === "string" ? node.config.resultVariable.trim() : "";
-            if (resultName && nested.returnValue !== undefined) variables[resultName] = nested.returnValue;
+            if (returnMatches && declaredReturn !== "void" && resultName && hasReturn) variables[resultName] = nested.returnValue!;
             if (status === "limit_reached") { queue.length = 0; break; }
           }
         }
