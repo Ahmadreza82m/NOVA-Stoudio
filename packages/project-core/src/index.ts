@@ -331,12 +331,22 @@ export type LogicRuntimeEffect =
   | { type: "show_message"; message: string; nodeId: string }
   | { type: "set_component_property"; componentId: string; property: string; value: LogicRuntimeValue; nodeId: string }
   | { type: "navigate"; pageId: string; params: Record<string, LogicRuntimeValue>; nodeId: string };
+export interface LogicRuntimeDebugStep {
+  step: number;
+  nodeId: string;
+  nodeLabel: string;
+  nodeType: string;
+  via: string;
+  variables: Record<string, LogicRuntimeValue>;
+  warningCount: number;
+}
 export interface LogicRuntimeResult {
   status: "completed" | "stopped" | "limit_reached";
   steps: number;
   variables: Record<string, LogicRuntimeValue>;
   effects: LogicRuntimeEffect[];
   trace: string[];
+  debugSteps: LogicRuntimeDebugStep[];
   warnings: string[];
   returnValue?: LogicRuntimeValue;
 }
@@ -364,12 +374,13 @@ export function runLogicGraph(graph: NovaLogicGraph, input: LogicRuntimeInput): 
   const variables: Record<string, LogicRuntimeValue> = { ...(input.variables ?? {}) };
   const effects: LogicRuntimeEffect[] = [];
   const trace: string[] = [];
+  const debugSteps: LogicRuntimeDebugStep[] = [];
   const warnings: string[] = [];
   const byId = new Map(graph.nodes.map(node => [node.id, node]));
   const outgoing = new Map<string, NovaLogicEdge[]>();
   for (const edge of graph.edges) outgoing.set(edge.sourceNodeId, [...(outgoing.get(edge.sourceNodeId) ?? []), edge]);
   const starts = graph.nodes.filter(node => node.kind === "event" && (node.type === input.eventName || node.config.eventName === input.eventName));
-  if (!starts.length) return { status: "stopped", steps: 0, variables, effects, trace, warnings: ["No event node matches this event."] };
+  if (!starts.length) return { status: "stopped", steps: 0, variables, effects, trace, debugSteps, warnings: ["No event node matches this event."] };
   const queue = starts.map(node => ({ nodeId: node.id, via: "event" }));
   const maxSteps = Math.max(1, Math.min(10000, Math.floor(input.maxSteps ?? 1000)));
   let steps = 0;
@@ -382,6 +393,7 @@ export function runLogicGraph(graph: NovaLogicGraph, input: LogicRuntimeInput): 
     if (!node) { warnings.push("A connection points to a missing node."); continue; }
     steps += 1;
     trace.push(node.id);
+    const warningCountBeforeNode = warnings.length;
     let allowedPorts: string[] | null = null;
     if (node.kind === "variable") {
       const name = typeof node.config.name === "string" ? node.config.name.trim() : "";
@@ -458,6 +470,7 @@ export function runLogicGraph(graph: NovaLogicGraph, input: LogicRuntimeInput): 
             effects.push(...nested.effects);
             warnings.push(...nested.warnings);
             trace.push(...nested.trace);
+            debugSteps.push(...nested.debugSteps);
             if (nested.status === "limit_reached") status = "limit_reached";
             const declaredReturn = target.returnType;
             const hasReturn = nested.returnValue !== undefined;
@@ -470,6 +483,15 @@ export function runLogicGraph(graph: NovaLogicGraph, input: LogicRuntimeInput): 
         }
       } else warnings.push("Unsupported action: " + node.type);
     } else if (node.kind === "function") warnings.push("Custom function nodes are not executable yet: " + node.id);
+    debugSteps.push({
+      step: steps,
+      nodeId: node.id,
+      nodeLabel: node.label || node.type,
+      nodeType: node.type,
+      via: current.via,
+      variables: { ...variables },
+      warningCount: warnings.length - warningCountBeforeNode
+    });
     const next = outgoing.get(node.id) ?? [];
     for (const edge of next) {
       const port = edge.sourcePort ?? "next";
@@ -478,5 +500,5 @@ export function runLogicGraph(graph: NovaLogicGraph, input: LogicRuntimeInput): 
       queue.push({ nodeId: edge.targetNodeId, via: port });
     }
   }
-  return { status, steps, variables, effects, trace, warnings, ...(returnValue !== undefined ? { returnValue } : {}) };
+  return { status, steps, variables, effects, trace, debugSteps, warnings, ...(returnValue !== undefined ? { returnValue } : {}) };
 }
