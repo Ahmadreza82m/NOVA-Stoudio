@@ -47,7 +47,7 @@ const uuid = () => globalThis.crypto?.randomUUID?.() ?? `nova-${Date.now()}-${Ma
 export function createEmptyProject(name = "Untitled project"): NovaProject {
   const now = new Date().toISOString();
   return {
-    schemaVersion: PROJECT_SCHEMA_VERSION, id: uuid(), name: name.trim() || "Untitled project", target: "android",
+    schemaVersion: PROJECT_SCHEMA_VERSION, id: uuid(), name: name.trim() || "Untitled project", target: "android", variables: {},
     app: { packageName: "com.example.novaapp", versionName: "1.0.0", versionCode: 1, minSdk: 26, targetSdk: 35 },
     pages: [{ id: uuid(), name: "Home", route: "/", components: [] }], resources: [], createdAt: now, updatedAt: now
   };
