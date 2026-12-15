@@ -275,7 +275,8 @@ export interface LogicRuntimeInput {
 }
 export type LogicRuntimeEffect =
   | { type: "show_message"; message: string; nodeId: string }
-  | { type: "set_component_property"; componentId: string; property: string; value: LogicRuntimeValue; nodeId: string };
+  | { type: "set_component_property"; componentId: string; property: string; value: LogicRuntimeValue; nodeId: string }
+  | { type: "navigate"; pageId: string; params: Record<string, LogicRuntimeValue>; nodeId: string };
 export interface LogicRuntimeResult {
   status: "completed" | "stopped" | "limit_reached";
   steps: number;
@@ -349,6 +350,21 @@ export function runLogicGraph(graph: NovaLogicGraph, input: LogicRuntimeInput): 
         if (!componentId) warnings.push("Set-component-property action requires a component ID.");
         else if (!allowedProperties.includes(property)) warnings.push("Unsupported component property: " + property);
         else effects.push({ type: "set_component_property", componentId, property, value: runtimeValue(node.config.value, variables, input.payload ?? {}), nodeId: node.id });
+      } else if (node.type === "action.navigate") {
+        const pageId = typeof node.config.pageId === "string" ? node.config.pageId.trim() : "";
+        const rawParams = node.config.params;
+        const params: Record<string, LogicRuntimeValue> = {};
+        let paramsValid = true;
+        if (rawParams !== undefined && rawParams !== null) {
+          if (typeof rawParams !== "object" || Array.isArray(rawParams)) paramsValid = false;
+          else for (const [key, value] of Object.entries(rawParams as Record<string, unknown>)) {
+            if (!key.trim() || key.length > 128 || (value !== null && !["string", "number", "boolean"].includes(typeof value))) { paramsValid = false; break; }
+            params[key] = runtimeValue(value, variables, input.payload ?? {});
+          }
+        }
+        if (!pageId) warnings.push("Navigate action requires a destination page.");
+        else if (!paramsValid) warnings.push("Navigate action parameters must be an object of primitive values.");
+        else effects.push({ type: "navigate", pageId, params, nodeId: node.id });
       } else warnings.push("Unsupported action: " + node.type);
     } else if (node.kind === "function") warnings.push("Custom function nodes are not executable yet: " + node.id);
     const next = outgoing.get(node.id) ?? [];
