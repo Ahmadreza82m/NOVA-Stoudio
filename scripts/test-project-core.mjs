@@ -138,6 +138,13 @@ assert.ok(core.validateProject(duplicateLogicNode).some(message => message.inclu
 const danglingLogicEdge = structuredClone(logicProject);
 danglingLogicEdge.logicGraphs[0].edges[0].targetNodeId = "missing-node";
 assert.ok(core.validateProject(danglingLogicEdge).some(message => message.includes("connection to a missing node")), "logic connections to missing nodes should be rejected");
+
+const duplicateLogicEdge = structuredClone(logicProject);
+duplicateLogicEdge.logicGraphs[0].edges.push({ ...duplicateLogicEdge.logicGraphs[0].edges[0], id: "edge-duplicate" });
+assert.ok(core.validateProject(duplicateLogicEdge).some(message => message.includes("duplicate connection between the same ports")), "duplicate connections on identical ports should be rejected");
+const distinctPortEdges = structuredClone(logicProject);
+distinctPortEdges.logicGraphs[0].edges.push({ ...distinctPortEdges.logicGraphs[0].edges[0], id: "edge-alternate-port", sourcePort: "alternate" });
+assert.deepEqual(core.validateProject(distinctPortEdges), [], "connections between the same nodes on distinct ports should remain valid");
 const missingLogicPage = structuredClone(logicProject);
 missingLogicPage.logicGraphs[0].pageId = "missing-page";
 assert.ok(core.validateProject(missingLogicPage).some(message => message.includes("references a missing page")), "page-scoped graphs must reference an existing page");
@@ -148,4 +155,4 @@ const oversizedLogicGraph = structuredClone(logicProject);
 oversizedLogicGraph.logicGraphs[0].nodes = Array.from({ length: 501 }, (_, index) => ({ id: `logic-node-${index}`, kind: "action", type: "test.action", label: "Action", position: { x: 0, y: 0 }, config: {} }));
 assert.ok(core.validateProject(oversizedLogicGraph).some(message => message.includes("exceeds 500 nodes")), "logic graphs over the node limit should be rejected");
 
-console.log("NOVA Project Core checks passed (31 assertion groups).");
+console.log("NOVA Project Core checks passed (33 assertion groups).");
