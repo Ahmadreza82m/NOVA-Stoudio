@@ -388,6 +388,11 @@ assert.ok(Array.isArray(typedFunctionRun.debugSteps), "runtime results should ex
 assert.ok(typedFunctionRun.debugSteps.length >= 2, "the debugger should record each executed function node");
 assert.ok(typedFunctionRun.debugSteps.every(step => typeof step.nodeId === "string" && typeof step.nodeLabel === "string" && step.variables && typeof step.warningCount === "number"), "debugger snapshots should include node metadata, variables and warning counts");
 assert.equal(typedFunctionRun.debugSteps[0].via, "event", "debugger snapshots should preserve the incoming execution port");
+assert.ok(typedFunctionRun.debugSteps.every((step, index, all) => index === 0 || step.step > all[index - 1].step), "nested function debugger steps should use one strictly increasing global timeline");
+const nestedDebugSteps = typedFunctionRun.debugSteps.filter(step => step.functionPath.includes(typedFunction.id));
+assert.ok(nestedDebugSteps.length >= 2, "nested function nodes should remain identifiable in the caller debugger timeline");
+assert.ok(nestedDebugSteps.every(step => step.functionPath[0] === typedFunction.id), "nested debugger entries should identify their owning function path");
+assert.ok(nestedDebugSteps.some(step => step.nodeId === "fn-return"), "nested function return nodes should retain their source node identity");
 assert.ok(wrongReturnRun.warnings.length > 0, "debugger-compatible results should retain runtime warnings");
 
 
