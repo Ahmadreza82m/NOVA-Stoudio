@@ -8,6 +8,7 @@ export interface NovaProject {
   app: { packageName: string; versionName: string; versionCode: number; minSdk: number; targetSdk: number };
   pages: NovaPage[];
   logicGraphs?: NovaLogicGraph[];
+  variables?: Record<string, string | number | boolean | null>;
   resources: NovaResource[];
   createdAt: string;
   updatedAt: string;
@@ -67,6 +68,14 @@ export function validateProject(value: unknown): string[] {
     if (typeof app.versionName !== "string" || !/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(app.versionName)) errors.push("Version name must use a valid numeric version such as 1.0.0.");
     if (!Number.isInteger(app.versionCode) || Number(app.versionCode) < 1) errors.push("Version code must be a positive integer.");
     if (!Number.isInteger(app.minSdk) || !Number.isInteger(app.targetSdk) || Number(app.minSdk) < 21 || Number(app.targetSdk) < Number(app.minSdk)) errors.push("Android SDK range is invalid.");
+  }
+  if (value.variables !== undefined) {
+    if (!isRecord(value.variables) || Object.keys(value.variables).length > 1000) errors.push("Project variables must be an object containing no more than 1000 values.");
+    else for (const [name, variable] of Object.entries(value.variables)) {
+      if (!name.trim() || name.length > 128) errors.push("Project variable names must contain 1–128 characters.");
+      if (variable !== null && !["string", "number", "boolean"].includes(typeof variable)) errors.push(`Project variable "${name}" must be a primitive value.`);
+      if (typeof variable === "number" && !Number.isFinite(variable)) errors.push(`Project variable "${name}" must be a finite number.`);
+    }
   }
   const referencedAssetIds = new Set<string>();
   if (value.logicGraphs !== undefined) {
