@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Check, CircleDot, GitBranch, MousePointer2, Plus, Trash2, Workflow, X } from "lucide-react";
-import type { NovaLogicEdge, NovaLogicGraph, NovaLogicNode, NovaProject } from "@nova/project-core";
+import { runLogicGraph, type LogicRuntimeResult, type NovaLogicEdge, type NovaLogicGraph, type NovaLogicNode, type NovaProject } from "@nova/project-core";
 import { projectRepository } from "./lib/projectRepository";
 
 type Props = { project: NovaProject; theme: "light" | "dark"; onToggleTheme: () => void; onBack: () => void };
@@ -26,6 +26,10 @@ export default function LogicStudio({ project: initialProject, theme, onToggleTh
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(true);
   const [zoom, setZoom] = useState(100);
+  const [sourcePort, setSourcePort] = useState("next");
+  const [eventName, setEventName] = useState("event.screen_open");
+  const [eventPayload, setEventPayload] = useState("{}");
+  const [runtimeResult, setRuntimeResult] = useState<LogicRuntimeResult | null>(null);
   const revisionRef = useRef(0);
   const dragRef = useRef<{ id: string; x: number; y: number; originX: number; originY: number } | null>(null);
   const graph = useMemo(() => project.logicGraphs?.find(item => item.scope === "page" && item.pageId === activePageId) ?? null, [project.logicGraphs, activePageId]);
@@ -67,7 +71,7 @@ export default function LogicStudio({ project: initialProject, theme, onToggleTh
     if (!connectFrom) { setConnectFrom(id); setSelectedId(id); setSelectedEdgeId(null); setNotice("Now tap the destination node."); return; }
     if (connectFrom === id) { setNotice("Choose a different destination."); return; }
     if (edges.some(edge => edge.sourceNodeId === connectFrom && edge.targetNodeId === id)) { setNotice("These nodes are already connected."); return; }
-    const edge: NovaLogicEdge = { id: uid(), sourceNodeId: connectFrom, targetNodeId: id, sourcePort: "next", targetPort: "input" };
+    const edge: NovaLogicEdge = { id: uid(), sourceNodeId: connectFrom, targetNodeId: id, sourcePort, targetPort: "input" };
     updateGraph(current => ({ ...current, edges: [...current.edges, edge] }));
     setConnectFrom(null); setConnectMode(false); setSelectedId(null); setSelectedEdgeId(edge.id); setNotice("Connection created.");
   }
@@ -81,6 +85,24 @@ export default function LogicStudio({ project: initialProject, theme, onToggleTh
     updateGraph(current => ({ ...current, edges: current.edges.filter(edge => edge.id !== id) }));
     setSelectedEdgeId(null);
     setNotice("Connection deleted.");
+  }
+  function updateSelectedConfig(key: string, value: unknown) {
+    if (!selected) return;
+    updateGraph(current => ({ ...current, nodes: current.nodes.map(node => node.id === selected.id ? { ...node, config: { ...node.config, [key]: value } } : node) }));
+  }
+  function runPreview() {
+    if (!graph) { setRuntimeResult({ status: "stopped", steps: 0, variables: {}, effects: [], trace: [], warnings: ["Add nodes and connect a flow before running preview."] }); return; }
+    let payload: Record<string, string | number | boolean | null>;
+    try {
+      const parsed: unknown = JSON.parse(eventPayload);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Payload must be a JSON object.");
+      if (Object.values(parsed).some(value => value !== null && !["string", "number", "boolean"].includes(typeof value))) throw new Error("Payload values must be text, numbers, booleans, or null.");
+      payload = parsed as Record<string, string | number | boolean | null>;
+    } catch (error) {
+      setRuntimeResult({ status: "stopped", steps: 0, variables: {}, effects: [], trace: [], warnings: [error instanceof Error ? error.message : "Invalid event payload."] });
+      return;
+    }
+    setRuntimeResult(runLogicGraph(graph, { eventName: eventName.trim(), payload }));
   }
   function moveNode(id: string, x: number, y: number) {
     updateGraph(current => ({ ...current, nodes: current.nodes.map(node => node.id === id ? { ...node, position: { x: Math.max(0, Math.min(3000, x)), y: Math.max(0, Math.min(2000, y)) } } : node) }));
@@ -110,7 +132,7 @@ export default function LogicStudio({ project: initialProject, theme, onToggleTh
     <div className="editor-heading"><div><span className="editor-kicker">LOGIC STUDIO / GRAPH EDITOR</span><h1>Visual logic</h1><p>Arrange nodes and connect their flow. Tap Connect, then select a source and destination.</p></div><div className="device-chip"><Workflow size={15}/> {pageName} · Graph</div></div>
     <div className="logic-toolbar">
       <div className="logic-page-select"><label htmlFor="logic-page">Scope</label><select id="logic-page" value={activePageId} onChange={event => { setActivePageId(event.target.value); setSelectedId(null); setSelectedEdgeId(null); setConnectFrom(null); setConnectMode(false); }} >{project.pages.map(page => <option key={page.id} value={page.id}>{page.name}</option>)}</select></div>
-      <button className={connectMode ? "logic-connect active" : "logic-connect"} onClick={() => { setConnectMode(value => !value); setConnectFrom(null); setNotice(connectMode ? "Connection mode closed." : "Tap a source node, then a destination."); }}><GitBranch size={15}/>{connectMode ? "Cancel connect" : "Connect nodes"}</button>
+      <button className={connectMode ? "logic-connect active" : "logic-connect"} onClick={() => { setConnectMode(value => !value); setConnectFrom(null); setNotice(connectMode ? "Connection mode closed." : "Tap a source node, then a destination."); }}><GitBranch size={15}/>{connectMode ? "Cancel connect" : "Connect nodes"}</button><label className="logic-port-select">Output <select value={sourcePort} onChange={event => setSourcePort(event.target.value)}><option value="next">Next</option><option value="true">True</option><option value="false">False</option></select></label><button className="logic-run-button" onClick={runPreview}><Workflow size={15}/> Run preview</button>
       <div className="logic-zoom"><button onClick={() => setZoom(value => Math.max(60, value - 10))}>−</button><span>{zoom}%</span><button onClick={() => setZoom(value => Math.min(140, value + 10))}>+</button></div>
     </div>
     <div className="logic-workspace">
@@ -142,10 +164,11 @@ export default function LogicStudio({ project: initialProject, theme, onToggleTh
       </section>
       <aside className="logic-inspector">
         <span className="editor-kicker">INSPECTOR</span><h3>{selected ? "Node properties" : "Graph overview"}</h3>
-        {selectedEdgeId ? <><p className="logic-inspector-copy">Selected connection</p><div className="logic-kind-chip">Flow connection</div><button className="logic-delete" onClick={() => removeEdge(selectedEdgeId)}><Trash2 size={14}/> Delete connection</button></> : selected ? <><label>Node label</label><input value={selected.label} maxLength={120} onChange={event => updateGraph(current => ({ ...current, nodes: current.nodes.map(node => node.id === selected.id ? { ...node, label: event.target.value } : node) }))}/><label>Node type</label><input value={selected.type} onChange={event => updateGraph(current => ({ ...current, nodes: current.nodes.map(node => node.id === selected.id ? { ...node, type: event.target.value } : node) }))}/><label>Node category</label><div className="logic-kind-chip">{selected.kind}</div><label>Position</label><div className="logic-position">{Math.round(selected.position.x)} × {Math.round(selected.position.y)}</div><button className="logic-delete" onClick={() => removeNode(selected.id)}><Trash2 size={14}/> Delete node</button></> : <><p className="logic-inspector-copy">Select a node to edit its properties. Connect nodes to define the graph structure.</p><div className="logic-stat"><b>{nodes.length}</b><span>Nodes</span></div><div className="logic-stat"><b>{edges.length}</b><span>Connections</span></div></>}
+        {selectedEdgeId ? <><p className="logic-inspector-copy">Selected connection</p><div className="logic-kind-chip">Flow connection</div><button className="logic-delete" onClick={() => removeEdge(selectedEdgeId)}><Trash2 size={14}/> Delete connection</button></> : selected ? <><label>Node label</label><input value={selected.label} maxLength={120} onChange={event => updateGraph(current => ({ ...current, nodes: current.nodes.map(node => node.id === selected.id ? { ...node, label: event.target.value } : node) }))}/><label>Node type</label><input value={selected.type} onChange={event => updateGraph(current => ({ ...current, nodes: current.nodes.map(node => node.id === selected.id ? { ...node, type: event.target.value } : node) }))}/><label>Node category</label><div className="logic-kind-chip">{selected.kind}</div>{selected.kind === "event" && <><label>Event name</label><input value={String(selected.config.eventName ?? selected.type)} onChange={event => updateSelectedConfig("eventName", event.target.value)}/></>}{selected.kind === "action" && selected.type === "action.show_message" && <><label>Message</label><input value={String(selected.config.message ?? "")} placeholder="Hello world or $var.name" onChange={event => updateSelectedConfig("message", event.target.value)}/></>}{selected.kind === "action" && selected.type === "action.set_variable" && <><label>Variable name</label><input value={String(selected.config.name ?? "")} onChange={event => updateSelectedConfig("name", event.target.value)}/><label>Value</label><input value={String(selected.config.value ?? "")} onChange={event => updateSelectedConfig("value", event.target.value)}/></>}{selected.kind === "variable" && <><label>Variable name</label><input value={String(selected.config.name ?? "")} onChange={event => updateSelectedConfig("name", event.target.value)}/><label>Value</label><input value={String(selected.config.value ?? "")} onChange={event => updateSelectedConfig("value", event.target.value)}/></>}{selected.kind === "condition" && <><label>Left value</label><input value={String(selected.config.left ?? "")} placeholder="$event.role or $var.name" onChange={event => updateSelectedConfig("left", event.target.value)}/><label>Operator</label><select value={String(selected.config.operator ?? "equals")} onChange={event => updateSelectedConfig("operator", event.target.value)}><option value="equals">Equals</option><option value="not_equals">Not equals</option><option value="greater_than">Greater than</option><option value="less_than">Less than</option><option value="contains">Contains</option><option value="truthy">Truthy</option></select><label>Right value</label><input value={String(selected.config.right ?? "")} onChange={event => updateSelectedConfig("right", event.target.value)}/></>}<label>Position</label><div className="logic-position">{Math.round(selected.position.x)} × {Math.round(selected.position.y)}</div><button className="logic-delete" onClick={() => removeNode(selected.id)}><Trash2 size={14}/> Delete node</button></> : <><p className="logic-inspector-copy">Select a node to edit its properties. Connect nodes to define the graph structure.</p><div className="logic-stat"><b>{nodes.length}</b><span>Nodes</span></div><div className="logic-stat"><b>{edges.length}</b><span>Connections</span></div></>}
         <div className={validation.length ? "logic-validation invalid" : "logic-validation"}><span>{validation.length ? <X size={14}/> : <Check size={14}/>} {validation.length ? "Graph needs attention" : "Graph structure valid"}</span>{validation.map((issue,index) => <small key={index}>{issue}</small>)}</div>
       </aside>
     </div>
+    <section className="logic-preview-panel"><div className="logic-preview-head"><div><span className="editor-kicker">RUNTIME SANDBOX</span><h3>Execution preview</h3></div><span className={`logic-runtime-status ${runtimeResult?.status ?? "idle"}`}>{runtimeResult?.status ?? "Not run"}</span></div><div className="logic-preview-inputs"><label>Event name<input value={eventName} onChange={event => setEventName(event.target.value)} placeholder="event.screen_open"/></label><label>Event payload (JSON)<textarea value={eventPayload} onChange={event => setEventPayload(event.target.value)} rows={2} spellCheck={false}/></label><button className="logic-run-button" onClick={runPreview}><Workflow size={15}/> Run graph</button></div>{runtimeResult && <div className="logic-preview-output"><div className="logic-runtime-metrics"><span><b>{runtimeResult.steps}</b> steps</span><span><b>{runtimeResult.effects.length}</b> effects</span><span><b>{runtimeResult.trace.length}</b> traced nodes</span></div>{runtimeResult.effects.map((effect,index)=><div className="logic-effect" key={`${effect.nodeId}-${index}`}><b>Show message</b><span>{effect.message || "(empty message)"}</span></div>)}{Object.keys(runtimeResult.variables).length>0 && <pre>{JSON.stringify(runtimeResult.variables,null,2)}</pre>}{runtimeResult.trace.length>0 && <p className="logic-trace">Trace: {runtimeResult.trace.join(" → ")}</p>}{runtimeResult.warnings.map((warning,index)=><p className="logic-warning" key={index}>{warning}</p>)}</div>}<p className="logic-preview-foot">Sandbox only: effects are displayed here; no Android UI, network, or device actions are triggered.</p></section>
     {notice && <div className="editor-toast" role="status" aria-live="polite"><CircleDot size={15}/><span>{notice}</span><button onClick={() => setNotice("")} aria-label="Dismiss notification">×</button></div>}
   </main>;
 }
