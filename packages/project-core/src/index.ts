@@ -539,8 +539,8 @@ export function createLogicExecutionSession(
   breakpointNodeIds: string[] = []
 ): LogicExecutionSession {
   const initial: LogicExecutionSession = {
-    graph,
-    input: { ...input, maxSteps: undefined },
+    graph: structuredClone(graph),
+    input: structuredClone({ ...input, maxSteps: undefined }),
     breakpointNodeIds: [...new Set(breakpointNodeIds)],
     maxSteps: Math.max(1, Math.min(10000, Math.floor(input.maxSteps ?? 1000))),
     stepBudget: 0,
