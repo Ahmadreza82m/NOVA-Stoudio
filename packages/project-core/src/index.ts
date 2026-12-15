@@ -264,7 +264,9 @@ export interface LogicRuntimeInput {
   variables?: Record<string, LogicRuntimeValue>;
   maxSteps?: number;
 }
-export interface LogicRuntimeEffect { type: "show_message"; message: string; nodeId: string }
+export type LogicRuntimeEffect =
+  | { type: "show_message"; message: string; nodeId: string }
+  | { type: "set_component_property"; componentId: string; property: string; value: LogicRuntimeValue; nodeId: string };
 export interface LogicRuntimeResult {
   status: "completed" | "stopped" | "limit_reached";
   steps: number;
@@ -331,6 +333,13 @@ export function runLogicGraph(graph: NovaLogicGraph, input: LogicRuntimeInput): 
         const name = typeof node.config.name === "string" ? node.config.name.trim() : "";
         if (name) variables[name] = runtimeValue(node.config.value, variables, input.payload ?? {});
         else warnings.push("Set-variable action requires a variable name.");
+      } else if (node.type === "action.set_component_property") {
+        const componentId = typeof node.config.componentId === "string" ? node.config.componentId.trim() : "";
+        const property = typeof node.config.property === "string" ? node.config.property.trim() : "";
+        const allowedProperties = ["text", "value", "placeholder", "color", "background", "opacity", "fontSize"];
+        if (!componentId) warnings.push("Set-component-property action requires a component ID.");
+        else if (!allowedProperties.includes(property)) warnings.push("Unsupported component property: " + property);
+        else effects.push({ type: "set_component_property", componentId, property, value: runtimeValue(node.config.value, variables, input.payload ?? {}), nodeId: node.id });
       } else warnings.push("Unsupported action: " + node.type);
     } else if (node.kind === "function") warnings.push("Custom function nodes are not executable yet: " + node.id);
     const next = outgoing.get(node.id) ?? [];
