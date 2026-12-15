@@ -404,6 +404,14 @@ const debugGraph = {
   ]
 };
 let debugSession = core.createLogicExecutionSession(debugGraph, { eventName: "event.start" }, ["dbg-one"]);
+assert.equal(debugSession.paused, false, "debug sessions should start ready without executing nodes");
+assert.equal(debugSession.stepBudget, 0, "new debug sessions should have a clean zero-step budget");
+assert.equal(debugSession.result.debugSteps.length, 0, "new debug sessions should start with an empty timeline");
+const firstStepSession = core.stepLogicExecutionSession(debugSession);
+assert.equal(firstStepSession.stepBudget, 1, "one Step action should advance exactly one execution budget");
+assert.equal(firstStepSession.result.debugSteps.length, 1, "one Step action should execute exactly one node");
+assert.equal(firstStepSession.result.debugSteps[0].nodeId, "dbg-event", "the first step should execute the event node");
+debugSession = core.stepLogicExecutionSession(firstStepSession);
 assert.equal(debugSession.paused, true, "debug sessions should pause when a breakpoint node is reached");
 assert.equal(debugSession.hitBreakpointId, "dbg-one", "debug sessions should report the reached breakpoint");
 assert.equal(debugSession.result.variables.count, 1, "breakpoint pause should preserve the executed node state");
@@ -414,8 +422,10 @@ const resetSession = core.resetLogicExecutionSession(debugSession);
 assert.equal(resetSession.stepBudget, 0, "reset should return to a clean, unexecuted position");
 assert.equal(resetSession.result.variables.count, undefined, "reset should restore the initial variable snapshot");
 assert.equal(resetSession.result.debugSteps.length, 0, "reset should clear the execution timeline");
-const firstStepSession = core.stepLogicExecutionSession(resetSession);
-assert.equal(firstStepSession.stepBudget, 1, "one Step action should advance exactly one execution budget");
-assert.equal(firstStepSession.result.debugSteps.length, 1, "one Step action should record exactly one executed node");
 const firstStepContinue = core.continueLogicExecutionSession(resetSession);
 assert.equal(firstStepContinue.result.status, "completed", "Continue should also work from a fresh reset session");
+const cappedSession = core.createLogicExecutionSession(debugGraph, { eventName: "event.start", maxSteps: 2 });
+const cappedResult = core.continueLogicExecutionSession(cappedSession);
+assert.equal(cappedResult.stepBudget, 2, "Continue should respect the configured maximum step budget");
+assert.equal(cappedResult.result.status, "limit_reached", "the debugger should report when the configured execution budget is exhausted");
+assert.equal(core.stepLogicExecutionSession(cappedResult), cappedResult, "Step should not advance beyond the configured execution budget");
