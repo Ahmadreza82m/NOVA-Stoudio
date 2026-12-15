@@ -545,7 +545,7 @@ export function createLogicExecutionSession(
     paused: false,
     result: { status: "stopped", steps: 0, variables: { ...(input.variables ?? {}) }, effects: [], trace: [], debugSteps: [], warnings: [] }
   };
-  return stepLogicExecutionSession(initial);
+  return initial;
 }
 
 export function stepLogicExecutionSession(session: LogicExecutionSession): LogicExecutionSession {
@@ -557,7 +557,7 @@ export function continueLogicExecutionSession(session: LogicExecutionSession): L
   let current = session;
   if (current.paused) current = { ...current, paused: false, hitBreakpointId: undefined };
   const max = Math.max(1, Math.min(10000, Math.floor(current.input.maxSteps ?? 1000)));
-  while (current.stepBudget < max && current.result.status !== "completed" && current.result.status !== "stopped") {
+  while (current.stepBudget < max && (current.stepBudget === 0 || (current.result.status !== "completed" && current.result.status !== "stopped"))) {
     const next = stepLogicExecutionSession(current);
     if (next === current) break;
     current = next;
