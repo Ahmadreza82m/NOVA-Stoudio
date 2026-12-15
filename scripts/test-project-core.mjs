@@ -163,6 +163,26 @@ const oversizedLogicGraph = structuredClone(logicProject);
 oversizedLogicGraph.logicGraphs[0].nodes = Array.from({ length: 501 }, (_, index) => ({ id: `logic-node-${index}`, kind: "action", type: "test.action", label: "Action", position: { x: 0, y: 0 }, config: {} }));
 assert.ok(core.validateProject(oversizedLogicGraph).some(message => message.includes("exceeds 500 nodes")), "logic graphs over the node limit should be rejected");
 
+
+const routeParamProject = structuredClone(project);
+routeParamProject.routeParams = { userId: "route-user", tab: 2, active: true };
+assert.deepEqual(core.validateProject(routeParamProject), [], "dedicated route parameters should validate independently of shared variables");
+assert.deepEqual(core.parseProjectFile(core.serializeProject(routeParamProject)).routeParams, routeParamProject.routeParams, "route parameters should survive project export/import");
+const invalidRouteParamProject = structuredClone(routeParamProject);
+invalidRouteParamProject.routeParams.bad = { nested: true };
+assert.ok(core.validateProject(invalidRouteParamProject).some(message => message.includes("Route parameters") && message.includes("primitive")), "route parameters must reject nested objects");
+
+const routeReadGraph = {
+  id: "route-read-graph", name: "Read route parameters", scope: "page", pageId: project.pages[0].id,
+  nodes: [
+    { id: "route-event", kind: "event", type: "screen.open", label: "Screen opened", position: { x: 0, y: 0 }, config: {} },
+    { id: "route-set", kind: "action", type: "action.set_variable", label: "Capture route user", position: { x: 0, y: 0 }, config: { name: "openedUser", value: "$route.userId" } }
+  ],
+  edges: [{ id: "route-edge", sourceNodeId: "route-event", targetNodeId: "route-set" }]
+};
+const routeReadRun = core.runLogicGraph(routeReadGraph, { eventName: "screen.open", routeParams: { userId: "route-user" } });
+assert.equal(routeReadRun.variables.openedUser, "route-user", "runtime should resolve dedicated route parameters without merging them into shared variables");
+
 console.log("NOVA Project Core checks passed (runtime execution assertions included).");
 
 
