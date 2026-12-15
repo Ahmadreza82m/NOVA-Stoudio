@@ -416,6 +416,7 @@ export function runLogicGraph(graph: NovaLogicGraph, input: LogicRuntimeInput): 
         if (!target) warnings.push("Function call references a missing function: " + functionId);
         else if ((input.callStack ?? []).includes(functionId)) warnings.push("Recursive function call blocked: " + target.name);
         else if ((input.callStack ?? []).length >= Math.min(16, Math.max(1, input.maxFunctionDepth ?? 8))) warnings.push("Function call depth limit reached.");
+        else if (steps >= maxSteps) { status = "limit_reached"; warnings.push("Execution stopped before a nested function could start because the step budget is exhausted."); queue.length = 0; break; }
         else {
           let rawArgs: unknown = node.config.args ?? {};
           if (typeof rawArgs === "string") { try { rawArgs = JSON.parse(rawArgs); } catch { rawArgs = null; } }
