@@ -508,6 +508,7 @@ export interface LogicExecutionSession {
   graph: NovaLogicGraph;
   input: LogicRuntimeInput;
   breakpointNodeIds: string[];
+  maxSteps: number;
   stepBudget: number;
   paused: boolean;
   hitBreakpointId?: string;
@@ -541,6 +542,7 @@ export function createLogicExecutionSession(
     graph,
     input: { ...input, maxSteps: undefined },
     breakpointNodeIds: [...new Set(breakpointNodeIds)],
+    maxSteps: Math.max(1, Math.min(10000, Math.floor(input.maxSteps ?? 1000))),
     stepBudget: 0,
     paused: false,
     result: { status: "stopped", steps: 0, variables: { ...(input.variables ?? {}) }, effects: [], trace: [], debugSteps: [], warnings: [] }
@@ -549,14 +551,14 @@ export function createLogicExecutionSession(
 }
 
 export function stepLogicExecutionSession(session: LogicExecutionSession): LogicExecutionSession {
-  if (session.paused || (session.stepBudget > 0 && (session.result.status === "completed" || session.result.status === "stopped")) || session.stepBudget >= Math.max(1, Math.min(10000, Math.floor(session.input.maxSteps ?? 1000)))) return session;
+  if (session.paused || (session.stepBudget > 0 && (session.result.status === "completed" || session.result.status === "stopped")) || session.stepBudget >= session.maxSteps) return session;
   return executeSessionBudget(session, session.stepBudget + 1);
 }
 
 export function continueLogicExecutionSession(session: LogicExecutionSession): LogicExecutionSession {
   let current = session;
   if (current.paused) current = { ...current, paused: false, hitBreakpointId: undefined };
-  const max = Math.max(1, Math.min(10000, Math.floor(current.input.maxSteps ?? 1000)));
+  const max = current.maxSteps;
   while (current.stepBudget < max && (current.stepBudget === 0 || (current.result.status !== "completed" && current.result.status !== "stopped"))) {
     const next = stepLogicExecutionSession(current);
     if (next === current) break;
@@ -567,5 +569,5 @@ export function continueLogicExecutionSession(session: LogicExecutionSession): L
 }
 
 export function resetLogicExecutionSession(session: LogicExecutionSession): LogicExecutionSession {
-  return createLogicExecutionSession(session.graph, session.input, session.breakpointNodeIds);
+  return createLogicExecutionSession(session.graph, { ...session.input, maxSteps: session.maxSteps }, session.breakpointNodeIds);
 }
