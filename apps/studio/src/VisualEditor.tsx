@@ -284,35 +284,68 @@ export default function VisualEditor({ project: initialProject, theme, onToggleT
     const result = runLogicGraph(pageGraph, { eventName, payload: { componentId: component.id, componentType: component.type, pageId: activePageId, value, text: value }, variables: projectRef.current.variables ?? {} });
     applyLogicResult(result);
   }
-  function applyLogicResult(result: ReturnType<typeof runLogicGraph>) {
-    const componentUpdates = result.effects.filter(effect => effect.type === "set_component_property");
-    const navigation = result.effects.filter(effect => effect.type === "navigate").slice(-1)[0];
-    const destination = navigation ? projectRef.current.pages.find(page => page.id === navigation.pageId) : undefined;
-    const navigationWarning = navigation && !destination ? "Navigation blocked: destination page does not exist in this project." : "";
-    const previousVariables = projectRef.current.variables ?? {};
-    const nextVariables = { ...result.variables };
-    const previousRouteParams = projectRef.current.routeParams ?? {};
-    const nextRouteParams = navigation && destination ? { ...navigation.params } : previousRouteParams;
-    const variablesChanged = JSON.stringify(previousVariables) !== JSON.stringify(nextVariables);
-    const routeParamsChanged = JSON.stringify(previousRouteParams) !== JSON.stringify(nextRouteParams);
-    if (componentUpdates.length || variablesChanged || routeParamsChanged) {
-      updateProject(current => ({
-        ...current,
-        variables: nextVariables,
-        routeParams: nextRouteParams,
-        pages: current.pages.map(page => page.id === activePageId ? {
-          ...page,
-          components: componentUpdates.reduce((items, effect) => effect.type === "set_component_property" ? updateNested(items, effect.componentId, item => ({ ...item, props: { ...item.props, [effect.property]: effect.value } })) : items, page.components)
-        } : page),
-        updatedAt: new Date().toISOString()
-      }));
+  function applyLogicResult(initialResult: ReturnType<typeof runLogicGraph>, initialPageId = activePageId) {
+    let result = initialResult;
+    let pageId = initialPageId;
+    let transitions = 0;
+    let finalDestination: NovaProject["pages"][number] | undefined;
+    const messages: string[] = [];
+    const warnings: string[] = [];
+    while (true) {
+      const componentUpdates = result.effects.filter(effect => effect.type === "set_component_property");
+      const navigation = result.effects.filter(effect => effect.type === "navigate").slice(-1)[0];
+      const destination = navigation ? projectRef.current.pages.find(page => page.id === navigation.pageId) : undefined;
+      if (navigation && !destination) warnings.push("Navigation blocked: destination page does not exist in this project.");
+      const currentProject = projectRef.current;
+      const previousVariables = currentProject.variables ?? {};
+      const nextVariables = { ...result.variables };
+      const previousRouteParams = currentProject.routeParams ?? {};
+      const nextRouteParams = navigation && destination ? { ...navigation.params } : previousRouteParams;
+      const variablesChanged = JSON.stringify(previousVariables) !== JSON.stringify(nextVariables);
+      const routeParamsChanged = JSON.stringify(previousRouteParams) !== JSON.stringify(nextRouteParams);
+      if (componentUpdates.length || variablesChanged || routeParamsChanged) {
+        updateProject(current => ({
+          ...current,
+          variables: nextVariables,
+          routeParams: nextRouteParams,
+          pages: current.pages.map(page => page.id === pageId ? {
+            ...page,
+            components: componentUpdates.reduce((items, effect) => effect.type === "set_component_property" ? updateNested(items, effect.componentId, item => ({ ...item, props: { ...item.props, [effect.property]: effect.value } })) : items, page.components)
+          } : page),
+          updatedAt: new Date().toISOString()
+        }));
+      }
+      messages.push(...result.effects.filter(effect => effect.type === "show_message").map(effect => effect.message).filter(Boolean));
+      warnings.push(...result.warnings);
+      if (!destination) {
+        if (!componentUpdates.length && !variablesChanged && !routeParamsChanged && navigation) warnings.push("The requested page could not be opened.");
+        break;
+      }
+      finalDestination = destination;
+      pageId = destination.id;
+      transitions += 1;
+      if (transitions >= 8) {
+        warnings.push("Page lifecycle stopped after 8 navigation transitions to prevent a navigation loop.");
+        break;
+      }
+      const destinationGraph = projectRef.current.logicGraphs?.find(graph => graph.scope === "page" && graph.pageId === destination.id);
+      if (!destinationGraph) break;
+      const openResult = runLogicGraph(destinationGraph, {
+        eventName: "screen.open",
+        payload: { pageId: destination.id, route: destination.route },
+        variables: projectRef.current.variables ?? {},
+        routeParams: projectRef.current.routeParams ?? {}
+      });
+      if (!openResult.trace.length) break;
+      result = openResult;
     }
-    if (destination) { setActivePageId(destination.id); setSelectedId(null); setNotice("Opened " + destination.name + ". Read incoming parameters with $route.name."); }
-    const messages = result.effects.filter(effect => effect.type === "show_message").map(effect => effect.message).filter(Boolean);
+    if (finalDestination) { setActivePageId(finalDestination.id); setSelectedId(null); setNotice("Opened " + finalDestination.name + ". Read incoming parameters with $route.name."); }
     if (messages.length) setNotice(messages.join(" · "));
-    else if (navigationWarning) setNotice(navigationWarning);
-    else if (!destination && (componentUpdates.length || variablesChanged)) setNotice(String(componentUpdates.length) + " UI update(s) · " + String(Object.keys(nextVariables).length) + " shared variable(s) saved.");
-    else if (result.warnings.length && result.trace.length) setNotice(result.warnings[0]);
+    else if (warnings.length) setNotice(warnings[0]);
+    else if (!finalDestination && initialResult.effects.some(effect => effect.type === "set_component_property" || effect.type === "navigate" || effect.type === "show_message")) {
+      const count = initialResult.effects.filter(effect => effect.type === "set_component_property").length;
+      setNotice(String(count) + " UI update(s) · " + String(Object.keys(projectRef.current.variables ?? {}).length) + " shared variable(s) saved.");
+    }
   }
   function toggleLayer(id: string) {
     setCollapsedLayerIds(current => {
