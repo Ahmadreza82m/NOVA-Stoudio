@@ -155,7 +155,7 @@ const oversizedLogicGraph = structuredClone(logicProject);
 oversizedLogicGraph.logicGraphs[0].nodes = Array.from({ length: 501 }, (_, index) => ({ id: `logic-node-${index}`, kind: "action", type: "test.action", label: "Action", position: { x: 0, y: 0 }, config: {} }));
 assert.ok(core.validateProject(oversizedLogicGraph).some(message => message.includes("exceeds 500 nodes")), "logic graphs over the node limit should be rejected");
 
-console.log("NOVA Project Core checks passed (33 assertion groups).");
+console.log("NOVA Project Core checks passed (runtime execution assertions included).");
 
 
 const runtimeGraph = {
