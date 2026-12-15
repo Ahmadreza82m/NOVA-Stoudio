@@ -9,6 +9,7 @@ export interface NovaProject {
   pages: NovaPage[];
   logicGraphs?: NovaLogicGraph[];
   variables?: Record<string, string | number | boolean | null>;
+  routeParams?: Record<string, string | number | boolean | null>;
   resources: NovaResource[];
   createdAt: string;
   updatedAt: string;
@@ -69,12 +70,14 @@ export function validateProject(value: unknown): string[] {
     if (!Number.isInteger(app.versionCode) || Number(app.versionCode) < 1) errors.push("Version code must be a positive integer.");
     if (!Number.isInteger(app.minSdk) || !Number.isInteger(app.targetSdk) || Number(app.minSdk) < 21 || Number(app.targetSdk) < Number(app.minSdk)) errors.push("Android SDK range is invalid.");
   }
-  if (value.variables !== undefined) {
-    if (!isRecord(value.variables) || Object.keys(value.variables).length > 1000) errors.push("Project variables must be an object containing no more than 1000 values.");
-    else for (const [name, variable] of Object.entries(value.variables)) {
-      if (!name.trim() || name.length > 128) errors.push("Project variable names must contain 1–128 characters.");
-      if (variable !== null && !["string", "number", "boolean"].includes(typeof variable)) errors.push(`Project variable "${name}" must be a primitive value.`);
-      if (typeof variable === "number" && !Number.isFinite(variable)) errors.push(`Project variable "${name}" must be a finite number.`);
+  for (const [storeName, store] of [["Project variables", value.variables], ["Route parameters", value.routeParams]] as const) {
+    if (store !== undefined) {
+      if (!isRecord(store) || Object.keys(store).length > 1000) errors.push(`${storeName} must be an object containing no more than 1000 values.`);
+      else for (const [name, item] of Object.entries(store)) {
+        if (!name.trim() || name.length > 128) errors.push(`${storeName} names must contain 1–128 characters.`);
+        if (item !== null && !["string", "number", "boolean"].includes(typeof item)) errors.push(`${storeName} "${name}" must be a primitive value.`);
+        if (typeof item === "number" && !Number.isFinite(item)) errors.push(`${storeName} "${name}" must be a finite number.`);
+      }
     }
   }
   const referencedAssetIds = new Set<string>();
@@ -271,6 +274,7 @@ export interface LogicRuntimeInput {
   eventName: string;
   payload?: Record<string, LogicRuntimeValue>;
   variables?: Record<string, LogicRuntimeValue>;
+  routeParams?: Record<string, LogicRuntimeValue>;
   maxSteps?: number;
 }
 export type LogicRuntimeEffect =
@@ -285,9 +289,10 @@ export interface LogicRuntimeResult {
   trace: string[];
   warnings: string[];
 }
-const runtimeValue = (value: unknown, variables: Record<string, LogicRuntimeValue>, payload: Record<string, LogicRuntimeValue>): LogicRuntimeValue => {
+const runtimeValue = (value: unknown, variables: Record<string, LogicRuntimeValue>, payload: Record<string, LogicRuntimeValue>, routeParams: Record<string, LogicRuntimeValue>): LogicRuntimeValue => {
   if (typeof value === "string" && value.startsWith("$var.")) return variables[value.slice(5)] ?? null;
   if (typeof value === "string" && value.startsWith("$event.")) return payload[value.slice(7)] ?? null;
+  if (typeof value === "string" && value.startsWith("$route.")) return routeParams[value.slice(7)] ?? null;
   if (value === null || typeof value === "string" || typeof value === "number" || typeof value === "boolean") return value;
   return null;
 };
@@ -328,20 +333,20 @@ export function runLogicGraph(graph: NovaLogicGraph, input: LogicRuntimeInput): 
     let allowedPorts: string[] | null = null;
     if (node.kind === "variable") {
       const name = typeof node.config.name === "string" ? node.config.name.trim() : "";
-      if (node.type === "variable.set" && name) variables[name] = runtimeValue(node.config.value, variables, input.payload ?? {});
+      if (node.type === "variable.set" && name) variables[name] = runtimeValue(node.config.value, variables, input.payload ?? {}, input.routeParams ?? {});
       else warnings.push("Variable node is not configured; use variable.set with a name.");
     } else if (node.kind === "condition") {
-      const left = runtimeValue(node.config.left, variables, input.payload ?? {});
-      const right = runtimeValue(node.config.right, variables, input.payload ?? {});
+      const left = runtimeValue(node.config.left, variables, input.payload ?? {}, input.routeParams ?? {});
+      const right = runtimeValue(node.config.right, variables, input.payload ?? {}, input.routeParams ?? {});
       const passed = compareRuntimeValues(left, right, node.config.operator);
       allowedPorts = [passed ? "true" : "false", passed ? "then" : "else"];
     } else if (node.kind === "action") {
       if (node.type === "action.show_message") {
-        const message = runtimeValue(node.config.message, variables, input.payload ?? {});
+        const message = runtimeValue(node.config.message, variables, input.payload ?? {}, input.routeParams ?? {});
         effects.push({ type: "show_message", message: message === null ? "" : String(message), nodeId: node.id });
       } else if (node.type === "action.set_variable") {
         const name = typeof node.config.name === "string" ? node.config.name.trim() : "";
-        if (name) variables[name] = runtimeValue(node.config.value, variables, input.payload ?? {});
+        if (name) variables[name] = runtimeValue(node.config.value, variables, input.payload ?? {}, input.routeParams ?? {});
         else warnings.push("Set-variable action requires a variable name.");
       } else if (node.type === "action.set_component_property") {
         const componentId = typeof node.config.componentId === "string" ? node.config.componentId.trim() : "";
@@ -349,7 +354,7 @@ export function runLogicGraph(graph: NovaLogicGraph, input: LogicRuntimeInput): 
         const allowedProperties = ["text", "value", "placeholder", "color", "background", "opacity", "fontSize"];
         if (!componentId) warnings.push("Set-component-property action requires a component ID.");
         else if (!allowedProperties.includes(property)) warnings.push("Unsupported component property: " + property);
-        else effects.push({ type: "set_component_property", componentId, property, value: runtimeValue(node.config.value, variables, input.payload ?? {}), nodeId: node.id });
+        else effects.push({ type: "set_component_property", componentId, property, value: runtimeValue(node.config.value, variables, input.payload ?? {}, input.routeParams ?? {}), nodeId: node.id });
       } else if (node.type === "action.navigate") {
         const pageId = typeof node.config.pageId === "string" ? node.config.pageId.trim() : "";
         let rawParams: unknown = node.config.params;
@@ -362,7 +367,7 @@ export function runLogicGraph(graph: NovaLogicGraph, input: LogicRuntimeInput): 
           if (typeof rawParams !== "object" || Array.isArray(rawParams)) paramsValid = false;
           else for (const [key, value] of Object.entries(rawParams as Record<string, unknown>)) {
             if (!key.trim() || key.length > 128 || (value !== null && !["string", "number", "boolean"].includes(typeof value))) { paramsValid = false; break; }
-            params[key] = runtimeValue(value, variables, input.payload ?? {});
+            params[key] = runtimeValue(value, variables, input.payload ?? {}, input.routeParams ?? {});
           }
         }
         if (!pageId) warnings.push("Navigate action requires a destination page.");
