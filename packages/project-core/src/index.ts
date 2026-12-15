@@ -101,6 +101,7 @@ export function validateProject(value: unknown): string[] {
           else nodeIds.add(node.id);
         });
         const edgeIds = new Set<string>();
+        const edgeKeys = new Set<string>();
         graph.edges.forEach((edge, edgeIndex) => {
           if (!isRecord(edge) || !validId(edge.id) || !validId(edge.sourceNodeId) || !validId(edge.targetNodeId)) {
             errors.push(`${label}, connection ${edgeIndex + 1} is invalid.`); return;
@@ -110,6 +111,9 @@ export function validateProject(value: unknown): string[] {
           if (!nodeIds.has(edge.sourceNodeId) || !nodeIds.has(edge.targetNodeId)) errors.push(`${label} contains a connection to a missing node.`);
           if (edge.sourcePort !== undefined && (typeof edge.sourcePort !== "string" || edge.sourcePort.length > 80)) errors.push(`${label} has an invalid source port.`);
           if (edge.targetPort !== undefined && (typeof edge.targetPort !== "string" || edge.targetPort.length > 80)) errors.push(`${label} has an invalid target port.`);
+          const edgeKey = JSON.stringify([edge.sourceNodeId, edge.targetNodeId, edge.sourcePort ?? "next", edge.targetPort ?? "input"]);
+          if (edgeKeys.has(edgeKey)) errors.push(`${label} contains a duplicate connection between the same ports.`);
+          else edgeKeys.add(edgeKey);
         });
       });
     }
