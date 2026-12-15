@@ -378,3 +378,6 @@ button:focus-visible,[role="button"]:focus-visible,input:focus-visible,textarea:
 .logic-function-editor input{width:100%;min-width:0}
 .logic-function-editor p{grid-column:1/-1;margin:0}
 @media(max-width:620px){.logic-function-editor{grid-template-columns:1fr}}
+
+.logic-function-editor .logic-schema-editor{grid-column:1/-1}
+.logic-function-editor .logic-schema-editor textarea{width:100%;min-height:130px;resize:vertical;font:11px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}
