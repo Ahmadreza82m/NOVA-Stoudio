@@ -523,13 +523,18 @@ const executeSessionBudget = (session: LogicExecutionSession, budget: number): L
   const previousCount = session.result.debugSteps.length;
   const result = runLogicGraph(session.graph, { ...session.input, maxSteps: budget });
   const newlyExecuted = result.debugSteps.slice(previousCount);
-  const hit = newlyExecuted.find(step => session.breakpointNodeIds.includes(step.nodeId));
+  const hit = newlyExecuted.find(step => {
+    if (!step.functionPath.length) return session.breakpointNodeIds.includes(step.nodeId);
+    return session.breakpointNodeIds.includes(`${step.functionPath.join("/") }:${step.nodeId}`) ||
+      step.functionPath.some(functionId => session.breakpointNodeIds.includes(`${functionId}:${step.nodeId}`));
+  });
+  const hitKey = hit ? (hit.functionPath.length ? `${hit.functionPath.join("/") }:${hit.nodeId}` : hit.nodeId) : undefined;
   return {
     ...session,
     stepBudget: budget,
     result,
     paused: Boolean(hit),
-    ...(hit ? { hitBreakpointId: hit.nodeId } : { hitBreakpointId: undefined })
+    hitBreakpointId: hitKey
   };
 };
 
