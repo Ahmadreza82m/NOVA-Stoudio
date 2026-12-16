@@ -423,6 +423,23 @@ assert.equal(debugSession.result.variables.count, 1, "breakpoint pause should pr
 debugSession = core.continueLogicExecutionSession(debugSession);
 assert.equal(debugSession.result.variables.count, 2, "continue should resume beyond the reached breakpoint");
 assert.equal(debugSession.result.status, "completed", "continue should finish the graph");
+const nestedBreakpointFunction = {
+  ...typedFunction,
+  graph: {
+    ...typedFunction.graph,
+    nodes: typedFunction.graph.nodes.map(node => node.id === "fn-return" ? { ...node, config: { ...node.config, breakpoint: true } } : node)
+  }
+};
+const nestedBreakpointSession = core.createLogicExecutionSession(typedCallerGraph, {
+  eventName: "component.click", functions: [nestedBreakpointFunction]
+}, [`${nestedBreakpointFunction.id}:fn-return`]);
+const nestedBreakpointPaused = core.continueLogicExecutionSession(nestedBreakpointSession);
+assert.equal(nestedBreakpointPaused.paused, true, "Continue should pause when a breakpoint inside a called function is reached");
+assert.equal(nestedBreakpointPaused.hitBreakpointId, `${nestedBreakpointFunction.id}:fn-return`, "nested breakpoint IDs should include their owning function scope");
+const nestedBreakpointStep = nestedBreakpointPaused.result.debugSteps.find(step => step.nodeId === "fn-return");
+assert.ok(nestedBreakpointStep, "nested breakpoint should preserve its debugger snapshot");
+assert.deepEqual(nestedBreakpointStep.functionPath, [nestedBreakpointFunction.id], "nested breakpoint snapshots should retain the owning function path");
+assert.equal(nestedBreakpointPaused.result.status, "completed", "a breakpoint on a function return should preserve the completed execution result");
 const resetSession = core.resetLogicExecutionSession(debugSession);
 assert.equal(resetSession.stepBudget, 0, "reset should return to a clean, unexecuted position");
 assert.equal(resetSession.result.variables.count, undefined, "reset should restore the initial variable snapshot");
