@@ -473,7 +473,7 @@ export function runLogicGraph(graph: NovaLogicGraph, input: LogicRuntimeInput): 
             effects.push(...nested.effects);
             warnings.push(...nested.warnings);
             trace.push(...nested.trace);
-            debugSteps.push(...nested.debugSteps.map(step => ({ ...step, step: nodeStep + step.step, functionPath: [...(input.functionPath ?? []), functionId, ...(step.functionPath ?? [])] })));
+            debugSteps.push(...nested.debugSteps.map(step => ({ ...step, step: nodeStep + step.step })));
             if (nested.status === "limit_reached") status = "limit_reached";
             const declaredReturn = target.returnType;
             const hasReturn = nested.returnValue !== undefined;
