@@ -141,7 +141,7 @@ export default function LogicStudio({ project: initialProject, theme, onToggleTh
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || Object.values(parsed).some(value => value !== null && !["string", "number", "boolean"].includes(typeof value))) throw new Error("Payload must be a JSON object containing primitive values.");
       payload = parsed as Record<string, string | number | boolean | null>;
     } catch (error) { setNotice(error instanceof Error ? error.message : "Invalid event payload."); return; }
-    const breakpoints = graph.nodes.filter(node => node.config.breakpoint === true).map(node => node.id);
+    const breakpoints = [...graph.nodes.filter(node => node.config.breakpoint === true).map(node => node.id), ...(project.functions ?? []).flatMap(fn => fn.graph.nodes.filter(node => node.config.breakpoint === true).map(node => `${fn.id}:${node.id}`))];
     const session = createLogicExecutionSession(graph, { eventName: activeFunction ? "function.invoke" : eventName.trim(), payload, variables: activeFunction ? {} : project.variables ?? {}, routeParams: activeFunction ? {} : project.routeParams ?? {}, functions: project.functions ?? [] }, breakpoints);
     setDebugSession(session); setRuntimeResult(session.result); setSelectedDebugStep(session.result.debugSteps.length ? session.result.debugSteps.length - 1 : null);
     if (session.paused) setNotice("Breakpoint reached: " + session.hitBreakpointId);
