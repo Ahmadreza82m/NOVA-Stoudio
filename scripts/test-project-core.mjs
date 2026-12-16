@@ -440,6 +440,37 @@ const nestedBreakpointStep = nestedBreakpointPaused.result.debugSteps.find(step 
 assert.ok(nestedBreakpointStep, "nested breakpoint should preserve its debugger snapshot");
 assert.deepEqual(nestedBreakpointStep.functionPath, [nestedBreakpointFunction.id], "nested breakpoint snapshots should retain the owning function path");
 assert.equal(nestedBreakpointPaused.result.status, "completed", "a breakpoint on a function return should preserve the completed execution result");
+const nestedInnerFunction = { ...typedFunction, id: "fn-inner-debug", name: "Inner debug function" };
+const nestedOuterFunction = {
+  id: "fn-outer-debug", name: "Outer debug function", parameters: ["count"],
+  parameterSchema: [{ name: "count", type: "number", required: true }], returnType: "number",
+  graph: {
+    id: "fn-outer-debug-graph", name: "Outer debug graph", scope: "project",
+    nodes: [
+      { id: "outer-start", kind: "event", type: "function.invoke", label: "Outer invoke", position: { x: 0, y: 0 }, config: {} },
+      { id: "outer-call-inner", kind: "action", type: "action.function_call", label: "Call inner", position: { x: 0, y: 0 }, config: { functionId: nestedInnerFunction.id, args: { count: "$event.count" }, resultVariable: "innerResult" } },
+      { id: "outer-return", kind: "action", type: "action.function_return", label: "Return inner result", position: { x: 0, y: 0 }, config: { value: "$var.innerResult" } }
+    ],
+    edges: [
+      { id: "outer-edge-1", sourceNodeId: "outer-start", targetNodeId: "outer-call-inner" },
+      { id: "outer-edge-2", sourceNodeId: "outer-call-inner", targetNodeId: "outer-return" }
+    ]
+  }
+};
+const nestedChainCaller = {
+  ...typedCallerGraph,
+  nodes: typedCallerGraph.nodes.map(node => node.id === "caller-call" ? {
+    ...node, config: { functionId: nestedOuterFunction.id, args: { count: 13 }, resultVariable: "nestedResult" }
+  } : node)
+};
+const nestedChainRun = core.runLogicGraph(nestedChainCaller, {
+  eventName: "component.click", functions: [nestedOuterFunction, nestedInnerFunction]
+});
+assert.equal(nestedChainRun.variables.nestedResult, 13, "nested function calls should return values through each caller");
+const deepestReturnStep = nestedChainRun.debugSteps.find(step => step.nodeId === "fn-return");
+assert.deepEqual(deepestReturnStep.functionPath, [nestedOuterFunction.id, nestedInnerFunction.id], "nested debugger paths should list each function exactly once in call order");
+const outerCallStep = nestedChainRun.debugSteps.find(step => step.nodeId === "outer-call-inner");
+assert.deepEqual(outerCallStep.functionPath, [nestedOuterFunction.id], "outer function nodes should retain only their own invocation path");
 const resetSession = core.resetLogicExecutionSession(debugSession);
 assert.equal(resetSession.stepBudget, 0, "reset should return to a clean, unexecuted position");
 assert.equal(resetSession.result.variables.count, undefined, "reset should restore the initial variable snapshot");
