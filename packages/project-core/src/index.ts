@@ -527,7 +527,7 @@ const executeSessionBudget = (session: LogicExecutionSession, budget: number): L
     if (!step.functionPath.length) return session.breakpointNodeIds.includes(step.nodeId);
     const ownerFunctionId = step.functionPath[step.functionPath.length - 1];
     return session.breakpointNodeIds.includes(`${step.functionPath.join("/") }:${step.nodeId}`) ||
-      (step.functionPath.length === 1 && session.breakpointNodeIds.includes(`${ownerFunctionId}:${step.nodeId}`));
+      session.breakpointNodeIds.includes(`${ownerFunctionId}:${step.nodeId}`);
   });
   const hitKey = hit ? (hit.functionPath.length ? `${hit.functionPath.join("/") }:${hit.nodeId}` : hit.nodeId) : undefined;
   return {
