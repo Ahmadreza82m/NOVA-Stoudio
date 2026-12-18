@@ -485,7 +485,8 @@ const collidingBreakpointSession = core.createLogicExecutionSession(nestedChainC
 }, [`${collidingBreakpointOuter.id}:fn-return`]);
 const collidingBreakpointPaused = core.continueLogicExecutionSession(collidingBreakpointSession);
 assert.equal(collidingBreakpointPaused.paused, true, "a breakpoint must match the graph that owns a reused node ID");
-assert.deepEqual(collidingBreakpointPaused.result.debugSteps.find(step => step.step === collidingBreakpointPaused.result.debugSteps.length)?.functionPath, [collidingBreakpointOuter.id], "an outer-function breakpoint must not pause on an inner function node with the same ID");
+const owningCollisionStep = collidingBreakpointPaused.result.debugSteps.find(step => step.nodeId === "fn-return" && step.functionPath.length === 1);
+assert.deepEqual(owningCollisionStep?.functionPath, [collidingBreakpointOuter.id], "an outer-function breakpoint must not pause on an inner function node with the same ID");
 assert.equal(collidingBreakpointPaused.hitBreakpointId, `${collidingBreakpointOuter.id}:fn-return`, "the collision-safe breakpoint should report the owning function");
 
 const resetSession = core.resetLogicExecutionSession(debugSession);
