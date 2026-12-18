@@ -471,6 +471,23 @@ const deepestReturnStep = nestedChainRun.debugSteps.find(step => step.nodeId ===
 assert.deepEqual(deepestReturnStep.functionPath, [nestedOuterFunction.id, nestedInnerFunction.id], "nested debugger paths should list each function exactly once in call order");
 const outerCallStep = nestedChainRun.debugSteps.find(step => step.nodeId === "outer-call-inner");
 assert.deepEqual(outerCallStep.functionPath, [nestedOuterFunction.id], "outer function nodes should retain only their own invocation path");
+const collidingBreakpointOuter = {
+  ...nestedOuterFunction,
+  graph: {
+    ...nestedOuterFunction.graph,
+    nodes: nestedOuterFunction.graph.nodes.map(node => node.id === "outer-return"
+      ? { ...node, id: "fn-return", config: { ...node.config, breakpoint: true } }
+      : node)
+  }
+};
+const collidingBreakpointSession = core.createLogicExecutionSession(nestedChainCaller, {
+  eventName: "component.click", functions: [collidingBreakpointOuter, nestedInnerFunction]
+}, [`${collidingBreakpointOuter.id}:fn-return`]);
+const collidingBreakpointPaused = core.continueLogicExecutionSession(collidingBreakpointSession);
+assert.equal(collidingBreakpointPaused.paused, true, "a breakpoint must match the graph that owns a reused node ID");
+assert.deepEqual(collidingBreakpointPaused.result.debugSteps.find(step => step.step === collidingBreakpointPaused.result.debugSteps.length)?.functionPath, [collidingBreakpointOuter.id], "an outer-function breakpoint must not pause on an inner function node with the same ID");
+assert.equal(collidingBreakpointPaused.hitBreakpointId, `${collidingBreakpointOuter.id}:fn-return`, "the collision-safe breakpoint should report the owning function");
+
 const resetSession = core.resetLogicExecutionSession(debugSession);
 assert.equal(resetSession.stepBudget, 0, "reset should return to a clean, unexecuted position");
 assert.equal(resetSession.result.variables.count, undefined, "reset should restore the initial variable snapshot");
