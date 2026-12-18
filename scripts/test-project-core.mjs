@@ -488,6 +488,20 @@ assert.equal(collidingBreakpointPaused.paused, true, "a breakpoint must match th
 const owningCollisionStep = collidingBreakpointPaused.result.debugSteps.find(step => step.nodeId === "fn-return" && step.functionPath.length === 1);
 assert.deepEqual(owningCollisionStep?.functionPath, [collidingBreakpointOuter.id], "an outer-function breakpoint must not pause on an inner function node with the same ID");
 assert.equal(collidingBreakpointPaused.hitBreakpointId, `${collidingBreakpointOuter.id}:fn-return`, "the collision-safe breakpoint should report the owning function");
+const deeplyNestedBreakpointFunction = {
+  ...nestedInnerFunction,
+  graph: {
+    ...nestedInnerFunction.graph,
+    nodes: nestedInnerFunction.graph.nodes.map(node => node.id === "fn-return" ? { ...node, config: { ...node.config, breakpoint: true } } : node)
+  }
+};
+const deeplyNestedBreakpointSession = core.createLogicExecutionSession(nestedChainCaller, {
+  eventName: "component.click", functions: [nestedOuterFunction, deeplyNestedBreakpointFunction]
+}, [`${deeplyNestedBreakpointFunction.id}:fn-return`]);
+const deeplyNestedBreakpointPaused = core.continueLogicExecutionSession(deeplyNestedBreakpointSession);
+assert.equal(deeplyNestedBreakpointPaused.paused, true, "function-owned breakpoints should also work below the first nesting level");
+assert.equal(deeplyNestedBreakpointPaused.hitBreakpointId, `${nestedOuterFunction.id}/${deeplyNestedBreakpointFunction.id}:fn-return`, "deeply nested pauses should report the complete call path");
+
 
 const resetSession = core.resetLogicExecutionSession(debugSession);
 assert.equal(resetSession.stepBudget, 0, "reset should return to a clean, unexecuted position");
