@@ -658,45 +658,65 @@ export default function VisualEditor({ project: initialProject, theme, onToggleT
           <label className="property-label">Content</label>
           {selected.type !== "spacer" && <input className="property-input" value={String(selected.props.text ?? "")} onChange={e => updateProp("text", e.target.value)} placeholder="Element text"/>}
           <div className="property-divider"/>
-          {selected.type === "input" && <><label className="property-label">Placeholder</label><input className="property-input" value={String(selected.props.placeholder ?? "")} onChange={e => updateProp("placeholder", e.target.value)}/><label className="property-label">Input type</label><select className="property-input" value={String(selected.props.inputType ?? "text")} onChange={e => updateProp("inputType", e.target.value)}>{["text","email","number","password","tel","url"].map(value => <option key={value} value={value}>{value}</option>)}</select><label className="property-label">Change event key</label><input className="property-input" value={String(selected.props.onChangeEvent ?? "component.change")} onChange={e => updateProp("onChangeEvent", e.target.value.trim())}/><small className="asset-hint">Fires as the user edits this field. Read its content in Logic Studio with $event.value.</small></>}
-          {selected.type !== "input" && <>{<label className="property-label">Logic event key</label><input className="property-input" value={String(selected.props.onClickEvent ?? (selected.type === "button" ? "component.click" : "component.tap"))} onChange={e => updateProp("onClickEvent", e.target.value.trim())} placeholder={selected.type === "button" ? "component.click" : "component.tap"}/><small className="asset-hint">Triggered when this element is tapped in Preview. Match this key with an Event node in Logic Studio.</small></>}</>}
-          {selected.type !== "spacer" && <><label className="property-label">Text color</label><div className="color-control"><input type="color" value={String(selected.props.color ?? "#20283b")} onChange={e => updateProp("color", e.target.value)}/><code>{String(selected.props.color ?? "#20283b")}</code></div></>}
-          {["button","card","column","row","image"].includes(selected.type) && <><label className="property-label">Background</label><div className="color-control"><input type="color" value={String(selected.props.background ?? "#f4f5fa")} onChange={e => updateProp("background", e.target.value)}/><code>{String(selected.props.background ?? "#f4f5fa")}</code></div></>}
-          {["text","button"].includes(selected.type) && <>
-            <label className="property-label">Font size <b>{Number(selected.props.fontSize ?? 14)} px</b></label><input className="property-range" type="range" min="10" max="36" value={Number(selected.props.fontSize ?? 14)} onChange={e => updateProp("fontSize", Number(e.target.value))}/>
-            <label className="property-label">Font weight</label><div className="alignment-options">{(["400","500","600","700","800"] as const).map(value => <button key={value} className={String(selected.props.weight ?? "500") === value ? "chosen" : ""} onClick={() => updateProp("weight", value)}>{value}</button>)}</div>
-            {selected.type === "text" && <>
-              <label className="property-label">Line height <b>{Number(selected.props.lineHeight ?? 1.3).toFixed(1)}</b></label><input className="property-range" type="range" min="1" max="2" step="0.1" value={Number(selected.props.lineHeight ?? 1.3)} onChange={e => updateProp("lineHeight", Number(e.target.value))}/>
-              <label className="property-label">Letter spacing <b>{Number(selected.props.letterSpacing ?? 0).toFixed(1)} px</b></label><input className="property-range" type="range" min="-1" max="4" step="0.5" value={Number(selected.props.letterSpacing ?? 0)} onChange={e => updateProp("letterSpacing", Number(e.target.value))}/>
-              <label className="property-label">Text style</label><div className="alignment-options"><button className={selected.props.italic === true ? "chosen" : ""} onClick={() => updateProp("italic", selected.props.italic !== true)}>Italic</button><button className={selected.props.decoration === "underline" ? "chosen" : ""} onClick={() => updateProp("decoration", selected.props.decoration === "underline" ? "none" : "underline")}>Underline</button><button className={selected.props.decoration === "line-through" ? "chosen" : ""} onClick={() => updateProp("decoration", selected.props.decoration === "line-through" ? "none" : "line-through")}>Strike</button></div>
-            </>}
+          {selected.type === "input" && <>
+            <label className="property-label">Placeholder</label>
+            <input className="property-input" value={String(selected.props.placeholder ?? "")} onChange={e => updateProp("placeholder", e.target.value)}/>
+            <label className="property-label">Input type</label>
+            <select className="property-input" value={String(selected.props.inputType ?? "text")} onChange={e => updateProp("inputType", e.target.value)}>{["text","email","number","password","tel","url"].map(value => <option key={value} value={value}>{value}</option>)}</select>
+            <label className="property-label">Change event key</label>
+            <input className="property-input" value={String(selected.props.onChangeEvent ?? "component.change")} onChange={e => updateProp("onChangeEvent", e.target.value.trim())}/>
+            <small className="asset-hint">Fires as the user edits this field. Read its content in Logic Studio with $event.value.</small>
+          </>}
+          {selected.type !== "input" && <>
+            <label className="property-label">Logic event key</label>
+            <input className="property-input" value={String(selected.props.onClickEvent ?? (selected.type === "button" ? "component.click" : "component.tap"))} onChange={e => updateProp("onClickEvent", e.target.value.trim())} placeholder={selected.type === "button" ? "component.click" : "component.tap"}/>
+            <small className="asset-hint">Triggered when this element is tapped in Preview. Match this key with an Event node in Logic Studio.</small>
           </>}
           {selected.type !== "spacer" && <>
-            <div className="property-divider"/>
-           {selected.type === "image" && <>
-             <div className="property-divider"/>
-             <label className="property-label">Image asset</label>
-             <input ref={imageInputRef} className="asset-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" onChange={e => void uploadImage(e.target.files?.[0])}/>
-             <button className="asset-action-button" type="button" onClick={() => imageInputRef.current?.click()} disabled={assetBusy}>{assetBusy ? "Adding image…" : selected.props.assetId ? "Replace image" : "Choose image"}</button>
-             {selected.props.assetId && <button className="asset-clear-button" type="button" onClick={clearImage}>Remove image from element</button>}
-             <span className="asset-hint">Stored on this device · Maximum 15 MB per image</span>
-             <label className="property-label">Image fitting</label>
-             <div className="alignment-options">{(["cover","contain","fill"] as const).map(value => <button key={value} className={(selected.props.imageFit ?? "cover") === value ? "chosen" : ""} onClick={() => updateProp("imageFit", value)}>{value[0].toUpperCase()+value.slice(1)}</button>)}</div>
-             {project.resources.some(resource => resource.kind === "image") && <>
-               <label className="property-label">Saved images</label>
-               <div className="asset-library-grid">{project.resources.filter(resource => resource.kind === "image").map(resource => {
-                 const usage = countAssetUsage(resource.id);
-                 return <div key={resource.id} className={selected.props.assetId === resource.id ? "asset-library-item active" : "asset-library-item"}>
-                   <button type="button" className="asset-library-select" onClick={() => assetUrls[resource.id] ? updateProp("assetId", resource.id) : setNotice("This image file is missing from local storage. Re-import the project or add the image again.")} title={resource.name}>
-                     {assetUrls[resource.id] ? <img src={assetUrls[resource.id]} alt=""/> : <span className="asset-missing">Missing file</span>}
-                     <span>{resource.name}</span>
-                     <small>{assetSizes[resource.id] ? (assetSizes[resource.id] / 1024 / 1024).toFixed(2) + " MB" : "Unavailable"} · {usage} used</small>
-                   </button>
-                   <div className="asset-library-actions"><button type="button" onClick={() => renameAsset(resource.id, resource.name)}>Rename</button><button type="button" onClick={() => void deleteAsset(resource.id, resource.name)} disabled={usage > 0} title={usage > 0 ? "Remove this image from elements first" : "Delete image"}>Delete</button></div>
-                 </div>;
-               })}</div>
-             </>}
-           </>}
+            <label className="property-label">Text color</label>
+            <div className="color-control"><input type="color" value={String(selected.props.color ?? "#20283b")} onChange={e => updateProp("color", e.target.value)}/><code>{String(selected.props.color ?? "#20283b")}</code></div>
+            {["button","card","column","row","image"].includes(selected.type) && <>
+              <label className="property-label">Background</label>
+              <div className="color-control"><input type="color" value={String(selected.props.background ?? "#f4f5fa")} onChange={e => updateProp("background", e.target.value)}/><code>{String(selected.props.background ?? "#f4f5fa")}</code></div>
+            </>}
+            {["text","button"].includes(selected.type) && <>
+              <label className="property-label">Font size <b>{Number(selected.props.fontSize ?? 14)} px</b></label>
+              <input className="property-range" type="range" min="10" max="36" value={Number(selected.props.fontSize ?? 14)} onChange={e => updateProp("fontSize", Number(e.target.value))}/>
+              <label className="property-label">Font weight</label>
+              <div className="alignment-options">{(["400","500","600","700","800"] as const).map(value => <button key={value} className={String(selected.props.weight ?? "500") === value ? "chosen" : ""} onClick={() => updateProp("weight", value)}>{value}</button>)}</div>
+              {selected.type === "text" && <>
+                <label className="property-label">Line height <b>{Number(selected.props.lineHeight ?? 1.3).toFixed(1)}</b></label>
+                <input className="property-range" type="range" min="1" max="2" step="0.1" value={Number(selected.props.lineHeight ?? 1.3)} onChange={e => updateProp("lineHeight", Number(e.target.value))}/>
+                <label className="property-label">Letter spacing <b>{Number(selected.props.letterSpacing ?? 0).toFixed(1)} px</b></label>
+                <input className="property-range" type="range" min="-1" max="4" step="0.5" value={Number(selected.props.letterSpacing ?? 0)} onChange={e => updateProp("letterSpacing", Number(e.target.value))}/>
+                <label className="property-label">Text style</label>
+                <div className="alignment-options"><button className={selected.props.italic === true ? "chosen" : ""} onClick={() => updateProp("italic", selected.props.italic !== true)}>Italic</button><button className={selected.props.decoration === "underline" ? "chosen" : ""} onClick={() => updateProp("decoration", selected.props.decoration === "underline" ? "none" : "underline")}>Underline</button><button className={selected.props.decoration === "line-through" ? "chosen" : ""} onClick={() => updateProp("decoration", selected.props.decoration === "line-through" ? "none" : "line-through")}>Strike</button></div>
+              </>}
+            </>}
+            {selected.type === "image" && <>
+              <div className="property-divider"/>
+              <label className="property-label">Image asset</label>
+              <input ref={imageInputRef} className="asset-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" onChange={e => void uploadImage(e.target.files?.[0])}/>
+              <button className="asset-action-button" type="button" onClick={() => imageInputRef.current?.click()} disabled={assetBusy}>{assetBusy ? "Adding image…" : selected.props.assetId ? "Replace image" : "Choose image"}</button>
+              {selected.props.assetId && <button className="asset-clear-button" type="button" onClick={clearImage}>Remove image from element</button>}
+              <span className="asset-hint">Stored on this device · Maximum 15 MB per image</span>
+              <label className="property-label">Image fitting</label>
+              <div className="alignment-options">{(["cover","contain","fill"] as const).map(value => <button key={value} className={(selected.props.imageFit ?? "cover") === value ? "chosen" : ""} onClick={() => updateProp("imageFit", value)}>{value[0].toUpperCase()+value.slice(1)}</button>)}</div>
+              {project.resources.some(resource => resource.kind === "image") && <>
+                <label className="property-label">Saved images</label>
+                <div className="asset-library-grid">{project.resources.filter(resource => resource.kind === "image").map(resource => {
+                  const usage = countAssetUsage(resource.id);
+                  return <div key={resource.id} className={selected.props.assetId === resource.id ? "asset-library-item active" : "asset-library-item"}>
+                    <button type="button" className="asset-library-select" onClick={() => assetUrls[resource.id] ? updateProp("assetId", resource.id) : setNotice("This image file is missing from local storage. Re-import the project or add the image again.")} title={resource.name}>
+                      {assetUrls[resource.id] ? <img src={assetUrls[resource.id]} alt=""/> : <span className="asset-missing">Missing file</span>}
+                      <span>{resource.name}</span>
+                      <small>{assetSizes[resource.id] ? (assetSizes[resource.id] / 1024 / 1024).toFixed(2) + " MB" : "Unavailable"} · {usage} used</small>
+                    </button>
+                    <div className="asset-library-actions"><button type="button" onClick={() => renameAsset(resource.id, resource.name)}>Rename</button><button type="button" onClick={() => void deleteAsset(resource.id, resource.name)} disabled={usage > 0} title={usage > 0 ? "Remove this image from elements first" : "Delete image"}>Delete</button></div>
+                  </div>;
+                })}</div>
+              </>}
+            </>}
             <label className="property-label">Border width <b>{Number(selected.props.borderWidth ?? 0)} px</b></label>
             <input className="property-range" type="range" min="0" max="8" value={Number(selected.props.borderWidth ?? 0)} onChange={e => updateProp("borderWidth", Number(e.target.value))}/>
             <label className="property-label">Border color</label>
@@ -708,13 +728,40 @@ export default function VisualEditor({ project: initialProject, theme, onToggleT
             <label className="property-label">Accessibility label</label>
             <input className="property-input" value={String(selected.props.accessibilityLabel ?? "")} onChange={e => updateProp("accessibilityLabel", e.target.value)} placeholder="Describe this element"/>
           </>}
-          {selected.type !== "spacer" && <><label className="property-label">Padding <b>{Number(selected.props.padding ?? 0)} px</b></label><input className="property-range" type="range" min="0" max="32" value={Number(selected.props.padding ?? 0)} onChange={e => updateProp("padding", Number(e.target.value))}/><label className="property-label">Corner radius <b>{Number(selected.props.radius ?? 0)} px</b></label><input className="property-range" type="range" min="0" max="28" value={Number(selected.props.radius ?? 0)} onChange={e => updateProp("radius", Number(e.target.value))}/></>}
-          {selected.type !== "spacer" && <><label className="property-label">Width behavior</label>
+          {selected.type !== "spacer" && <>
+            <label className="property-label">Padding <b>{Number(selected.props.padding ?? 0)} px</b></label>
+            <input className="property-range" type="range" min="0" max="32" value={Number(selected.props.padding ?? 0)} onChange={e => updateProp("padding", Number(e.target.value))}/>
+            <label className="property-label">Corner radius <b>{Number(selected.props.radius ?? 0)} px</b></label>
+            <input className="property-range" type="range" min="0" max="28" value={Number(selected.props.radius ?? 0)} onChange={e => updateProp("radius", Number(e.target.value))}/>
+          </>}
+          {selected.type !== "spacer" && <>
+            <label className="property-label">Width behavior</label>
             <div className="alignment-options width-mode-options">{(["fill","percent","fit"] as const).map(value => <button key={value} className={(selected.props.widthMode ?? "fill") === value ? "chosen" : ""} onClick={() => updateProp("widthMode", value)}>{value === "fill" ? "Fill" : value === "percent" ? "Percent" : "Fit"}</button>)}</div>
-            {(selected.props.widthMode ?? "fill") === "percent" && <><label className="property-label">Width <b>{Number(selected.props.width ?? 100)}%</b></label><input className="property-range" type="range" min="10" max="100" step="5" value={Number(selected.props.width ?? 100)} onChange={e => updateProp("width", Number(e.target.value))}/></>}</>}
-          {(selected.type === "image" || selected.type === "spacer" || isContainer(selected)) && <><label className="property-label">Height <b>{Number(selected.props.height ?? 24)} px</b></label><input className="property-range" type="range" min="8" max="320" value={Number(selected.props.height ?? 24)} onChange={e => updateProp("height", Number(e.target.value))}/></>}
-          {selected.type === "text" && <><label className="property-label">Alignment</label><div className="alignment-options">{(["start","center","end"] as const).map(value => <button key={value} className={selected.props.align === value ? "chosen" : ""} onClick={() => updateProp("align", value)}>{value === "start" ? "Left" : value === "center" ? "Center" : "Right"}</button>)}</div></>}
-          {isContainer(selected) && <><label className="property-label">Child spacing <b>{Number(selected.props.gap ?? 8)} px</b></label><input className="property-range" type="range" min="0" max="32" value={Number(selected.props.gap ?? 8)} onChange={e => updateProp("gap", Number(e.target.value))}/><label className="property-label">Child alignment</label><div className="alignment-options">{(["start","center","end"] as const).map(value => <button key={value} className={selected.props.childAlign === value ? "chosen" : ""} onClick={() => updateProp("childAlign", value)}>{value === "start" ? "Stretch" : value === "center" ? "Center" : "End"}</button>)}</div><label className="property-label">Content distribution</label><div className="alignment-options">{(["start","center","end","between"] as const).map(value => <button key={value} className={selected.props.justify === value ? "chosen" : ""} onClick={() => updateProp("justify", value)}>{value === "start" ? "Start" : value === "center" ? "Center" : value === "end" ? "End" : "Between"}</button>)}</div><div className="property-divider"/><label className="property-label">Add inside this container</label><div className="nested-add-grid">{(["text","button","card","column","row","image","spacer"] as ComponentKind[]).map(type => <button key={type} onClick={() => add(type, selected.id)}>{type}</button>)}</div><label className="property-label">Nested elements: {selected.children?.length ?? 0}</label></>}
+            {(selected.props.widthMode ?? "fill") === "percent" && <>
+              <label className="property-label">Width <b>{Number(selected.props.width ?? 100)}%</b></label>
+              <input className="property-range" type="range" min="10" max="100" step="5" value={Number(selected.props.width ?? 100)} onChange={e => updateProp("width", Number(e.target.value))}/>
+            </>}
+          </>}
+          {(selected.type === "image" || selected.type === "spacer" || isContainer(selected)) && <>
+            <label className="property-label">Height <b>{Number(selected.props.height ?? 24)} px</b></label>
+            <input className="property-range" type="range" min="8" max="320" value={Number(selected.props.height ?? 24)} onChange={e => updateProp("height", Number(e.target.value))}/>
+          </>}
+          {selected.type === "text" && <>
+            <label className="property-label">Alignment</label>
+            <div className="alignment-options">{(["start","center","end"] as const).map(value => <button key={value} className={selected.props.align === value ? "chosen" : ""} onClick={() => updateProp("align", value)}>{value === "start" ? "Left" : value === "center" ? "Center" : "Right"}</button>)}</div>
+          </>}
+          {isContainer(selected) && <>
+            <label className="property-label">Child spacing <b>{Number(selected.props.gap ?? 8)} px</b></label>
+            <input className="property-range" type="range" min="0" max="32" value={Number(selected.props.gap ?? 8)} onChange={e => updateProp("gap", Number(e.target.value))}/>
+            <label className="property-label">Child alignment</label>
+            <div className="alignment-options">{(["start","center","end"] as const).map(value => <button key={value} className={selected.props.childAlign === value ? "chosen" : ""} onClick={() => updateProp("childAlign", value)}>{value === "start" ? "Stretch" : value === "center" ? "Center" : "End"}</button>)}</div>
+            <label className="property-label">Content distribution</label>
+            <div className="alignment-options">{(["start","center","end","between"] as const).map(value => <button key={value} className={selected.props.justify === value ? "chosen" : ""} onClick={() => updateProp("justify", value)}>{value === "start" ? "Start" : value === "center" ? "Center" : value === "end" ? "End" : "Between"}</button>)}</div>
+            <div className="property-divider"/>
+            <label className="property-label">Add inside this container</label>
+            <div className="nested-add-grid">{(["text","button","card","column","row","image","spacer"] as ComponentKind[]).map(type => <button key={type} onClick={() => add(type, selected.id)}>{type}</button>)}</div>
+            <label className="property-label">Nested elements: {selected.children?.length ?? 0}</label>
+          </>}
           <div className="property-divider"/>
           <div className="element-actions"><button onClick={() => move(-1)} disabled={!selectedPosition || selectedPosition.index === 0} aria-label="Move up" title="Move up"><ArrowUp size={15}/></button><button onClick={() => move(1)} disabled={!selectedPosition || selectedPosition.index === selectedPosition.count - 1} aria-label="Move down" title="Move down"><ArrowDown size={15}/></button><button onClick={duplicateSelected} aria-label="Duplicate element" title="Duplicate"><Copy size={14}/> Duplicate</button><button className="delete-element" onClick={() => { updateComponents(current => deleteNested(current, selected.id)); setSelectedId(null); }}><Trash2 size={14}/> Remove</button></div>
         </div>}

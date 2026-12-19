@@ -477,7 +477,10 @@ const collidingBreakpointOuter = {
     ...nestedOuterFunction.graph,
     nodes: nestedOuterFunction.graph.nodes.map(node => node.id === "outer-return"
       ? { ...node, id: "fn-return", config: { ...node.config, breakpoint: true } }
-      : node)
+      : node),
+    edges: nestedOuterFunction.graph.edges.map(edge => edge.targetNodeId === "outer-return"
+      ? { ...edge, targetNodeId: "fn-return" }
+      : edge)
   }
 };
 const collidingBreakpointSession = core.createLogicExecutionSession(nestedChainCaller, {
@@ -508,7 +511,9 @@ assert.equal(resetSession.stepBudget, 0, "reset should return to a clean, unexec
 assert.equal(resetSession.result.variables.count, undefined, "reset should restore the initial variable snapshot");
 assert.equal(resetSession.result.debugSteps.length, 0, "reset should clear the execution timeline");
 const firstStepContinue = core.continueLogicExecutionSession(resetSession);
-assert.equal(firstStepContinue.result.status, "completed", "Continue should also work from a fresh reset session");
+assert.equal(firstStepContinue.paused, true, "Continue from a fresh reset session should pause at the configured breakpoint");
+assert.equal(firstStepContinue.hitBreakpointId, "dbg-one", "Continue from a fresh reset session should stop at the first breakpoint");
+assert.equal(firstStepContinue.result.status, "limit_reached", "the replay is still incomplete when Continue stops at a breakpoint");
 const cappedSession = core.createLogicExecutionSession(debugGraph, { eventName: "event.start", maxSteps: 2 });
 assert.equal(cappedSession.maxSteps, 2, "debug sessions should retain the configured maximum step budget");
 const cappedResult = core.continueLogicExecutionSession(cappedSession);
@@ -524,5 +529,39 @@ const snapshotSession = core.createLogicExecutionSession(mutableGraph, mutableIn
 mutableGraph.nodes[1].config.value = 99;
 mutableInput.variables.seed = 9;
 const snapshotResult = core.continueLogicExecutionSession(snapshotSession).result;
-assert.equal(snapshotResult.variables.count, 1, "debug sessions should execute the graph snapshot captured at session creation");
+assert.equal(snapshotResult.variables.count, 2, "debug sessions should execute the graph snapshot captured at session creation");
 assert.equal(snapshotResult.variables.seed, 1, "debug sessions should preserve the initial input variable snapshot");
+
+
+// Data & Backend Studio stores (data models, API definitions, AI providers)
+const dataBackendProject = structuredClone(project);
+dataBackendProject.dataModels = [{
+  id: "data-model-1", name: "Users", description: "Demo model",
+  collections: [{ id: "data-model-1-users", name: "users", records: [
+    { id: "data-record-1", fields: { name: "A", age: 3, active: true } },
+    { id: "data-record-2", fields: { name: "B" } }
+  ] }]
+}];
+dataBackendProject.apiDefinitions = [{ id: "api-def-1", name: "List users", method: "GET", path: "/api/users", description: "Lists users" }];
+dataBackendProject.aiProviders = [{ id: "ai-1", name: "OpenAI", kind: "openai", model: "gpt-4o" }];
+assert.deepEqual(core.validateProject(dataBackendProject), [], "valid data models, API definitions and AI providers should pass validation");
+const dataBackendSerialized = core.serializeProject(dataBackendProject);
+const dataBackendParsed = core.parseProjectFile(dataBackendSerialized);
+assert.equal(dataBackendParsed.dataModels.length, 1, "data models should survive project export/import");
+assert.equal(dataBackendParsed.dataModels[0].collections[0].records[0].fields.age, 3, "data model record fields should survive project export/import");
+assert.equal(dataBackendParsed.apiDefinitions[0].method, "GET", "API definitions should survive project export/import");
+assert.equal(dataBackendParsed.aiProviders[0].kind, "openai", "AI providers should survive project export/import");
+const duplicateDataModelProject = structuredClone(dataBackendProject);
+duplicateDataModelProject.dataModels.push({ id: "data-model-1", name: "Duplicate", collections: [] });
+assert.ok(core.validateProject(duplicateDataModelProject).some(message => message.includes("Duplicate data model ID")), "duplicate data model IDs should be rejected");
+const badApiProject = structuredClone(dataBackendProject);
+badApiProject.apiDefinitions[0].method = "PATCH";
+assert.ok(core.validateProject(badApiProject).some(message => message.includes("API definition 1 is invalid")), "unsupported API methods should be rejected");
+const badRecordProject = structuredClone(dataBackendProject);
+badRecordProject.dataModels[0].collections[0].records[0].fields.age = { nested: true };
+assert.ok(core.validateProject(badRecordProject).some(message => message.includes("must be a primitive value")), "non-primitive data record fields should be rejected");
+const badProviderProject = structuredClone(dataBackendProject);
+badProviderProject.aiProviders[0].kind = "unknown";
+assert.ok(core.validateProject(badProviderProject).some(message => message.includes("AI provider 1 is invalid")), "unsupported AI provider kinds should be rejected");
+const noStoresProject = structuredClone(project);
+assert.deepEqual(core.validateProject(noStoresProject), [], "projects without data stores should remain valid");

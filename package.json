@@ -7,7 +7,7 @@
     "dev": "pnpm --filter @nova/studio dev",
     "build": "pnpm --filter @nova/studio build",
     "typecheck": "pnpm -r typecheck",
-    "test:core": "node scripts/test-project-core.mjs"
+    "test:core": "node scripts/test-project-core.mjs && node scripts/test-nova-codegen.mjs"
   },
   "devDependencies": {
     "typescript": "^5.7.3"

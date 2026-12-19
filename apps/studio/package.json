@@ -3,9 +3,15 @@
   "private": true,
   "version": "0.1.1",
   "type": "module",
-  "scripts": { "dev": "vite --host 0.0.0.0", "build": "tsc --noEmit && vite build", "typecheck": "tsc --noEmit" },
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit"
+  },
   "dependencies": {
     "@nova/project-core": "workspace:*",
+    "@nova/nova-codegen": "workspace:*",
+    "jszip": "^3.10.2",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

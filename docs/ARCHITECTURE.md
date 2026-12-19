@@ -27,10 +27,14 @@ Important limitation: local browser storage is not cloud sync. Users should expo
 ## Not implemented yet
 - Advanced visual-design capabilities beyond the current first implementation slice: full design-token system, responsive constraint engine, component variants and complete asset/font workflows.
 - Logic execution semantics, event/condition/action runtime, typed port compatibility, variables/functions behavior and component event binding. The initial visual graph editor and persisted graph foundation are implemented: page-scoped graphs, event/action/condition/variable/function nodes, tap-to-connect flow edges, touch dragging, node/edge selection and deletion, inspector editing, graph limits and local autosave. The graph editor currently authors structure only; it does not execute nodes.
-- Data/backend connectors.
-- Advanced asset-library workflows and navigation editor (initial local image library management is implemented).
-- Kotlin/Compose generator and Android runtime template.
-- Preview, automated product tests and Android build pipeline.
+- Automated browser/device runtime verification of IndexedDB persistence, autosave timing, interrupted saves and touch interactions.
+
+## Added packages and build pipelines
+
+- `packages/nova-codegen`: deterministic Kotlin/Jetpack Compose project generation from the shared project document. It emits Gradle settings/build files, an `AndroidManifest.xml`, a `MainActivity`, Compose renderer helpers for the supported component types, and element emission for the first page.
+- Data & Backend Studio stores (`dataModels`, `apiDefinitions`, `aiProviders`) are part of the shared versioned project document with bounded validation.
+- `.github/workflows/ci.yml`: install, typecheck, `pnpm test:core`, and studio build.
+- `.github/workflows/android.yml`: generate a native Android project from `scripts/sample-nova-project.json` and build it with Gradle (APK/AAB). Local generation: `node scripts/generate-android-project.mjs scripts/sample-nova-project.json <output-dir>`.
 
 ## Verification strategy
 

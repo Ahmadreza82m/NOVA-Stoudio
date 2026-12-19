@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "sample-project",
+  "name": "Sample NOVA Project",
+  "target": "android",
+  "variables": {},
+  "app": { "packageName": "com.example.novastudio", "versionName": "1.0.0", "versionCode": 1, "minSdk": 26, "targetSdk": 35 },
+  "pages": [
+    { "id": "page-home", "name": "Home", "route": "/", "components": [
+      { "id": "comp-1", "type": "text", "props": { "text": "Hello from the generator" } },
+      { "id": "comp-2", "type": "button", "props": { "label": "Tap me" } }
+    ] }
+  ],
+  "resources": [],
+  "createdAt": "2026-12-19T00:00:00.000Z",
+  "updatedAt": "2026-12-19T00:00:00.000Z"
+}

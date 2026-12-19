@@ -1,0 +1,11 @@
+{
+  "name": "@nova/nova-codegen",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./src/index.ts",
+  "scripts": { "typecheck": "tsc --noEmit" },
+  "dependencies": {
+    "@nova/project-core": "workspace:*"
+  }
+}

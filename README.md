@@ -52,7 +52,15 @@ NOVA Studio is a mobile-first authoring environment for creating native Android 
 - Drag-and-drop depends on browser support; touch users can reorder siblings with the inspector controls.
 - Component styling and layout options are still a limited first slice. Responsive constraints, advanced layout systems, full asset-library workflows, font-family selection, component variants and full navigation behavior are not complete.
 - Component edits are applied against the latest project revision to reduce stale-state overwrites during rapid interactions. Undo/redo history snapshots the latest project state. Saves are single-flight: concurrent save requests share one operation, and edits made during an in-flight save are persisted in a follow-up pass before the editor reports success. These flows and IndexedDB persistence are implemented in code but have not yet been verified through browser runtime tests.
-- No Kotlin/Jetpack Compose code generator, logic editor, data/backend studio, device testing pipeline or APK/AAB build pipeline exists yet.
+- Browser/device runtime verification is still required for IndexedDB persistence, autosave timing, interrupted saves and touch interactions.
+
+## Data & Backend Studio
+
+Projects can carry a versioned data model (collections and primitive records), API definitions (method, path, name) and optional AI provider configuration (openai, anthropic, local). These stores are validated by the project model, survive project export/import, and are part of the shared project document.
+
+## Native code generation
+
+`@nova/nova-codegen` turns a validated project into a deterministic Android project skeleton: Gradle settings/build files, an `AndroidManifest.xml`, a `MainActivity`, Compose renderer helpers for the supported component types, and element emission for the first page. The output is a starting point that reflects the project's package, version, minSdk/targetSdk and root components.
 
 ## Development
 
@@ -81,7 +89,10 @@ The current PWA shell, manifest and service-worker registration use root-relativ
 
 - `apps/studio`: authoring UI.
 - `packages/project-core`: versioned project document model, validation and portable project-file serialization.
+- `packages/nova-codegen`: deterministic Kotlin/Jetpack Compose project generator for the shared project model.
 - `docs/ARCHITECTURE.md`: product boundaries and engineering constraints.
 - `docs/PHASE-2-VERIFICATION.md`: complete acceptance checklist for closing the Visual Design Studio phase.
+- `docs/AGENT-HANDOFF.md`: current handoff state for continuing work.
+- `docs/WORKLOG.md`: development progress log.
 
-GitHub Actions and Android build workflows are intentionally deferred until product implementation is complete.
+GitHub Actions: `.github/workflows/ci.yml` runs typecheck, the core verification suite and the studio build. `.github/workflows/android.yml` generates a native Android project from `scripts/sample-nova-project.json` and builds it with Gradle (APK/AAB). The generated output can also be produced locally with `node scripts/generate-android-project.mjs scripts/sample-nova-project.json <output-dir>`; the studio dashboard offers a "Generate native project" action per project that downloads a ZIP archive of the generated files.

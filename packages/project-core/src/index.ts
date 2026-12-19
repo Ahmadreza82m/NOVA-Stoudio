@@ -11,6 +11,9 @@ export interface NovaProject {
   functions?: NovaLogicFunction[];
   variables?: Record<string, string | number | boolean | null>;
   routeParams?: Record<string, string | number | boolean | null>;
+  dataModels?: NovaDataModel[];
+  apiDefinitions?: NovaApiDefinition[];
+  aiProviders?: NovaAiProvider[];
   resources: NovaResource[];
   createdAt: string;
   updatedAt: string;
@@ -45,6 +48,17 @@ export interface NovaLogicGraph {
 export interface NovaLogicParameter { name: string; type: "string" | "number" | "boolean"; required?: boolean; defaultValue?: string | number | boolean }
 export interface NovaLogicFunction { id: string; name: string; parameters: string[]; parameterSchema?: NovaLogicParameter[]; returnType?: "string" | "number" | "boolean" | "void"; graph: NovaLogicGraph }
 export interface NovaResource { id: string; kind: "image" | "icon" | "font" | "file"; name: string; path: string }
+
+// Data & Backend Studio model additions.
+export type NovaDataFieldType = "string" | "number" | "boolean";
+export interface NovaDataField { name: string; type: NovaDataFieldType; required?: boolean; defaultValue?: string | number | boolean }
+export interface NovaDataRecord { id: string; fields: Record<string, string | number | boolean | null> }
+export interface NovaDataCollection { id: string; name: string; records: NovaDataRecord[] }
+export interface NovaDataModel { id: string; name: string; description?: string; collections: NovaDataCollection[] }
+export type NovaApiMethod = "GET" | "POST" | "PUT" | "DELETE";
+export interface NovaApiDefinition { id: string; name: string; method: NovaApiMethod; path: string; description?: string }
+export type NovaAiProviderKind = "openai" | "anthropic" | "local";
+export interface NovaAiProvider { id: string; name: string; kind: NovaAiProviderKind; model: string; endpoint?: string }
 export interface ProjectEnvelope { format: "nova-studio-project"; formatVersion: 1; project: NovaProject; assets?: PortableProjectAsset[] }
 
 const uuid = () => globalThis.crypto?.randomUUID?.() ?? `nova-${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -58,6 +72,61 @@ export function createEmptyProject(name = "Untitled project"): NovaProject {
 }
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const validId = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0 && value.length <= 128;
+const isPrimitiveStoreValue = (value: unknown): boolean => value === null || ["string", "number", "boolean"].includes(typeof value);
+
+const validateDataModelsStore = (models: unknown[]): string[] => {
+  const errors: string[] = [];
+  const modelIds = new Set<string>();
+  let collectionTotal = 0;
+  models.forEach((model, modelIndex) => {
+    const label = `Data model ${modelIndex + 1}`;
+    if (!isRecord(model) || !validId(model.id) || typeof model.name !== "string" || !model.name.trim() || model.name.length > 120 || !Array.isArray(model.collections) || model.collections.length > 20) { errors.push(`${label} is invalid.`); return; }
+    if (modelIds.has(model.id)) errors.push(`Duplicate data model ID: ${model.id}`); else modelIds.add(model.id);
+    if (typeof model.description !== "undefined" && (typeof model.description !== "string" || model.description.length > 500)) errors.push(`${label} description is invalid.`);
+    const collectionIds = new Set<string>();
+    model.collections.forEach((collection, collectionIndex) => {
+      const collectionLabel = `${label}, collection ${collectionIndex + 1}`;
+      collectionTotal += 1;
+      if (collectionTotal > 500) { errors.push("A project cannot contain more than 500 data model collections."); return; }
+      if (!isRecord(collection) || !validId(collection.id) || typeof collection.name !== "string" || !collection.name.trim() || collection.name.length > 120 || !Array.isArray(collection.records) || collection.records.length > 200) { errors.push(`${collectionLabel} is invalid.`); return; }
+      if (collectionIds.has(collection.id)) errors.push(`Duplicate data model collection ID: ${collection.id}`); else collectionIds.add(collection.id);
+      const recordIds = new Set<string>();
+      collection.records.forEach((record, recordIndex) => {
+        const recordLabel = `${collectionLabel}, record ${recordIndex + 1}`;
+        if (!isRecord(record) || !validId(record.id) || !isRecord(record.fields)) { errors.push(`${recordLabel} is invalid.`); return; }
+        if (recordIds.has(record.id)) errors.push(`Duplicate data record ID: ${record.id}`); else recordIds.add(record.id);
+        for (const [key, item] of Object.entries(record.fields)) {
+          if (!key.trim() || key.length > 128) { errors.push(`${recordLabel} field names must contain 1–128 characters.`); continue; }
+          if (!isPrimitiveStoreValue(item)) { errors.push(`${recordLabel} field "${key}" must be a primitive value.`); continue; }
+        }
+      });
+    });
+  });
+  return errors;
+};
+
+const validateApiDefinitionsStore = (definitions: unknown[]): string[] => {
+  const errors: string[] = [];
+  const ids = new Set<string>();
+  definitions.forEach((definition, index) => {
+    const label = `API definition ${index + 1}`;
+    if (!isRecord(definition) || !validId(definition.id) || typeof definition.name !== "string" || !definition.name.trim() || definition.name.length > 120 || !["GET", "POST", "PUT", "DELETE"].includes(String(definition.method)) || typeof definition.path !== "string" || !definition.path.trim() || !definition.path.startsWith("/") || definition.path.length > 512 || (definition.description !== undefined && (typeof definition.description !== "string" || definition.description.length > 500))) { errors.push(`${label} is invalid.`); return; }
+    if (ids.has(definition.id)) errors.push(`Duplicate API definition ID: ${definition.id}`); else ids.add(definition.id);
+  });
+  return errors;
+};
+
+const validateAiProvidersStore = (providers: unknown[]): string[] => {
+  const errors: string[] = [];
+  const ids = new Set<string>();
+  providers.forEach((provider, index) => {
+    const label = `AI provider ${index + 1}`;
+    if (!isRecord(provider) || !validId(provider.id) || typeof provider.name !== "string" || !provider.name.trim() || provider.name.length > 120 || !["openai", "anthropic", "local"].includes(String(provider.kind)) || typeof provider.model !== "string" || !provider.model.trim() || provider.model.length > 120 || (provider.endpoint !== undefined && (typeof provider.endpoint !== "string" || !provider.endpoint.trim() || provider.endpoint.length > 512))) { errors.push(`${label} is invalid.`); return; }
+    if (ids.has(provider.id)) errors.push(`Duplicate AI provider ID: ${provider.id}`); else ids.add(provider.id);
+  });
+  return errors;
+};
+
 export function validateProject(value: unknown): string[] {
   const errors: string[] = [];
   if (!isRecord(value)) return ["Project data must be an object."];
@@ -144,25 +213,30 @@ export function validateProject(value: unknown): string[] {
         const normalizedName = item.name.trim().toLowerCase();
         if (functionNames.has(normalizedName)) errors.push("Duplicate function name: " + item.name); else functionNames.add(normalizedName);
         const parameterNames = new Set<string>();
+        const declaredParameters: string[] = [];
         item.parameters.forEach(parameter => {
           if (typeof parameter !== "string" || !/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(parameter) || parameterNames.has(parameter)) errors.push("Function " + item.name + " has an invalid or duplicate parameter.");
-          else parameterNames.add(parameter);
+          else { parameterNames.add(parameter); declaredParameters.push(parameter); }
         });
         if (item.returnType !== undefined && !["string", "number", "boolean", "void"].includes(String(item.returnType))) errors.push("Function " + item.name + " has an invalid return type.");
         if (item.parameterSchema !== undefined) {
-          if (!Array.isArray(item.parameterSchema) || item.parameterSchema.length > 32) errors.push("Function " + item.name + " has an invalid parameter schema.");
+          const rawParameterSchema: unknown = item.parameterSchema;
+          if (!Array.isArray(rawParameterSchema) || rawParameterSchema.length > 32) errors.push("Function " + item.name + " has an invalid parameter schema.");
           else {
             const schemaNames = new Set<string>();
-            item.parameterSchema.forEach(parameter => {
+            const schemaParameters: NovaLogicParameter[] = [];
+            const schemaList: unknown[] = rawParameterSchema;
+            for (const parameter of schemaList) {
               if (!isRecord(parameter) || typeof parameter.name !== "string" || !/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(parameter.name) || schemaNames.has(parameter.name) || !["string", "number", "boolean"].includes(String(parameter.type)) || (parameter.required !== undefined && typeof parameter.required !== "boolean")) {
                 errors.push("Function " + item.name + " has an invalid parameter definition.");
-                return;
+                continue;
               }
               schemaNames.add(parameter.name);
-              if (parameter.defaultValue !== undefined && typeof parameter.defaultValue !== parameter.type) errors.push("Function " + item.name + " has a default value with the wrong type for " + parameter.name + ".");
-            });
-            if (item.parameterSchema.length && item.parameters.some(name => !schemaNames.has(name))) errors.push("Function " + item.name + " parameter schema must define every parameter.");
-            if (item.parameterSchema.some(parameter => isRecord(parameter) && typeof parameter.name === "string" && !item.parameters.includes(parameter.name))) errors.push("Function " + item.name + " parameter schema contains an undeclared parameter.");
+              if (parameter.defaultValue !== undefined && typeof parameter.defaultValue !== parameter.type) { errors.push("Function " + item.name + " has a default value with the wrong type for " + parameter.name + "."); continue; }
+              schemaParameters.push(parameter as unknown as NovaLogicParameter);
+            }
+            if (schemaList.length && declaredParameters.some(name => !schemaNames.has(name))) errors.push("Function " + item.name + " parameter schema must define every parameter.");
+            if (schemaParameters.some(parameter => !declaredParameters.includes(parameter.name))) errors.push("Function " + item.name + " parameter schema contains an undeclared parameter.");
           }
         }
         if (item.graph.scope !== "project" || item.graph.nodes.length > 500 || item.graph.edges.length > 1000) errors.push("Function " + item.name + " has an invalid graph scope or exceeds graph limits.");
@@ -176,6 +250,18 @@ export function validateProject(value: unknown): string[] {
         });
       });
     }
+  }
+  if (value.dataModels !== undefined) {
+    if (!Array.isArray(value.dataModels) || value.dataModels.length > 50) errors.push("Data models must be an array containing no more than 50 models.");
+    else for (const message of validateDataModelsStore(value.dataModels)) errors.push(message);
+  }
+  if (value.apiDefinitions !== undefined) {
+    if (!Array.isArray(value.apiDefinitions) || value.apiDefinitions.length > 200) errors.push("API definitions must be an array containing no more than 200 definitions.");
+    else for (const message of validateApiDefinitionsStore(value.apiDefinitions)) errors.push(message);
+  }
+  if (value.aiProviders !== undefined) {
+    if (!Array.isArray(value.aiProviders) || value.aiProviders.length > 50) errors.push("AI providers must be an array containing no more than 50 providers.");
+    else for (const message of validateAiProvidersStore(value.aiProviders)) errors.push(message);
   }
   if (!Array.isArray(value.pages) || value.pages.length === 0 || value.pages.length > 200) errors.push("A project must contain between 1 and 200 pages.");
   else {
@@ -455,16 +541,18 @@ export function runLogicGraph(graph: NovaLogicGraph, input: LogicRuntimeInput): 
           if (typeof rawArgs === "string") { try { rawArgs = JSON.parse(rawArgs); } catch { rawArgs = null; } }
           const args: Record<string, LogicRuntimeValue> = {};
           let validArgs = isRecord(rawArgs);
-          if (validArgs) for (const [key, value] of Object.entries(rawArgs)) {
+          if (validArgs && isRecord(rawArgs)) for (const [key, value] of Object.entries(rawArgs)) {
             if (!target.parameters.includes(key) || (value !== null && !["string", "number", "boolean"].includes(typeof value))) { validArgs = false; break; }
             args[key] = runtimeValue(value, variables, input.payload ?? {}, input.routeParams ?? {});
           }
-          const definitions = target.parameterSchema ?? target.parameters.map(name => ({ name, type: "string" as const, required: true }));
+          const definitions: NovaLogicParameter[] = target.parameterSchema
+            ? target.parameterSchema
+            : target.parameters.map(name => (name in args ? { name, type: typeof args[name] as "string" | "number" | "boolean", required: false } : { name, type: "string" as const, required: true }));
           for (const definition of definitions) {
             if (definition.name in args) {
               if (typeof args[definition.name] !== definition.type) validArgs = false;
             } else if (definition.defaultValue !== undefined) args[definition.name] = definition.defaultValue;
-            else if (definition.required !== false) validArgs = false;
+            else if (definition.required === true) { validArgs = false; warnings.push("Function " + target.name + " must provide every declared parameter: " + definition.name); }
           }
           if (!validArgs) warnings.push("Function call arguments are invalid: check required values and parameter types.");
           else {
