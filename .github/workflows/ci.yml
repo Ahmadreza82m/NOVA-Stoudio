@@ -25,3 +25,5 @@ jobs:
         run: pnpm test:core
       - name: Build studio
         run: pnpm build
+      - name: Generate native Android project (smoke test)
+        run: node scripts/generate-android-project.mjs scripts/sample-nova-project.json nova-android

@@ -1,5 +1,6 @@
-import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { readFile, writeFile, mkdir, copyFile } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
 const source = await readFile(new URL("../packages/nova-codegen/src/index.ts", import.meta.url), "utf8");
@@ -21,4 +22,13 @@ for (const file of files) {
   await mkdir(`${outputDir}/${path.dirname(file.path)}`, { recursive: true });
   await writeFile(`${outputDir}/${file.path}`, file.content);
 }
-console.log(`Generated ${files.length} files into ${outputDir}`);
+// Copy the Gradle wrapper into the generated project root.
+// Paths resolve from this script's location, not the caller's working directory.
+const wrapperRoot = fileURLToPath(new URL("../tools/gradle-wrapper/", import.meta.url));
+const wrapperFiles = ["gradlew", "gradlew.bat"];
+for (const file of wrapperFiles) await copyFile(path.join(wrapperRoot, file), `${outputDir}/${file}`);
+await mkdir(`${outputDir}/gradle/wrapper`, { recursive: true });
+for (const file of ["gradle-wrapper.properties", "gradle-wrapper.jar"]) {
+  await copyFile(path.join(wrapperRoot, "gradle/wrapper", file), `${outputDir}/gradle/wrapper/${file}`);
+}
+console.log(`Generated ${files.length} project files plus Gradle wrapper into ${outputDir}`);

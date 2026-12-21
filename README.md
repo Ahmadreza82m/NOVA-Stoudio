@@ -60,7 +60,11 @@ Projects can carry a versioned data model (collections and primitive records), A
 
 ## Native code generation
 
-`@nova/nova-codegen` turns a validated project into a deterministic Android project skeleton: Gradle settings/build files, an `AndroidManifest.xml`, a `MainActivity`, Compose renderer helpers for the supported component types, and element emission for the first page. The output is a starting point that reflects the project's package, version, minSdk/targetSdk and root components.
+`@nova/nova-codegen` turns a validated project into a deterministic Android project: Gradle settings/root/app build files with pinned plugin versions, an `AndroidManifest.xml` (exported launcher activity, no missing resource references), a `MainActivity`, a shared Compose renderer (`NovaElement.kt`), one `screens/<Page>.kt` composable per page with collision-safe names, an entry `NovaGeneratedApp.kt` that renders the first page, and — when the project defines them — `DataModels.kt`, `ApiDefinitions.kt` and `AiProviders.kt`. Every generated Kotlin file declares the application namespace package.
+
+Generated projects ship with the Gradle wrapper: `scripts/generate-android-project.mjs` copies `tools/gradle-wrapper/` into the output directory, and the studio's "Generate native project" ZIP bundles the same wrapper (with an executable `gradlew`). The output is a starting point that reflects the project's package, version, minSdk/targetSdk and pages.
+
+> Note: compiling the generated project requires a JDK 17+ and the Android SDK. Neither exists in this environment, so local APK/AAB compilation has not been executed; `.github/workflows/android.yml` is the intended build path.
 
 ## Development
 

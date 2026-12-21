@@ -25,6 +25,10 @@ project.pages[0].components = [
   { id: "c-2", type: "button", props: { label: "Tap" } },
   { id: "c-3", type: "spacer", props: {} }
 ];
+project.pages.push({ id: "page-settings", name: "Settings", route: "/settings", components: [{ id: "c-4", type: "text", props: { text: "Settings" } }] });
+project.dataModels = [{ id: "dm-1", name: "Users", collections: [{ id: "dm-1-c", name: "users", records: [] }] }];
+project.apiDefinitions = [{ id: "api-1", name: "List users", method: "GET", path: "/api/users" }];
+project.aiProviders = [{ id: "ai-1", name: "OpenAI", kind: "openai", model: "gpt-4o" }];
 const files = codegen.generateAndroidProject(project);
 const byPath = new Map(files.map(file => [file.path, file.content]));
 assert.ok(byPath.has("settings.gradle.kts"), "settings.gradle.kts should be generated");
@@ -34,11 +38,64 @@ assert.ok(byPath.has("app/src/main/AndroidManifest.xml"), "AndroidManifest.xml s
 assert.ok(byPath.has("app/src/main/kotlin/com/example/novaapp/MainActivity.kt"), "MainActivity.kt should be generated");
 assert.ok(byPath.has("app/src/main/kotlin/com/example/novaapp/NovaElement.kt"), "NovaElement.kt should be generated");
 assert.ok(byPath.has("app/src/main/kotlin/com/example/novaapp/NovaGeneratedApp.kt"), "NovaGeneratedApp.kt should be generated");
+assert.ok(byPath.has("app/src/main/kotlin/com/example/novaapp/screens/Home.kt"), "a Kotlin file should be generated per page (Home)");
+assert.ok(byPath.has("app/src/main/kotlin/com/example/novaapp/screens/Settings.kt"), "a Kotlin file should be generated per page (Settings)");
+assert.ok(byPath.has("app/src/main/kotlin/com/example/novaapp/DataModels.kt"), "DataModels.kt should be generated");
+assert.ok(byPath.has("app/src/main/kotlin/com/example/novaapp/ApiDefinitions.kt"), "ApiDefinitions.kt should be generated");
+assert.ok(byPath.has("app/src/main/kotlin/com/example/novaapp/AiProviders.kt"), "AiProviders.kt should be generated");
+assert.ok(byPath.get("app/src/main/kotlin/com/example/novaapp/DataModels.kt").includes("NovaDataModel"), "DataModels.kt should declare data model classes");
+assert.ok(byPath.get("app/src/main/kotlin/com/example/novaapp/ApiDefinitions.kt").includes("NovaApiDefinition"), "ApiDefinitions.kt should declare API definition classes");
+assert.ok(byPath.get("app/src/main/kotlin/com/example/novaapp/AiProviders.kt").includes("NovaAiProvider"), "AiProviders.kt should declare provider classes");
 assert.ok(byPath.get("settings.gradle.kts").includes('rootProject.name = "nova-studio-generated"'), "settings should contain the generated root project name");
 assert.ok(byPath.get("app/build.gradle.kts").includes('applicationId = "com.example.novaapp"'), "app build file should contain the application ID");
 assert.ok(byPath.get("app/src/main/AndroidManifest.xml").includes("com.example.novaapp") || byPath.get("app/src/main/AndroidManifest.xml").includes("android:label"), "manifest should contain the project identity");
 assert.ok(byPath.get("app/src/main/kotlin/com/example/novaapp/NovaElement.kt").includes("class NovaElement"), "NovaElement.kt should declare the element model");
 assert.ok(byPath.get("app/src/main/kotlin/com/example/novaapp/NovaElement.kt").includes('"text"'), "NovaElement.kt should handle text elements");
-assert.ok(byPath.get("app/src/main/kotlin/com/example/novaapp/NovaGeneratedApp.kt").includes('"Hello"'), "NovaGeneratedApp.kt should embed the first page elements");
+assert.ok(
+  byPath.get("app/src/main/kotlin/com/example/novaapp/NovaGeneratedApp.kt").includes("HomeScreen()"),
+  "NovaGeneratedApp should render the first page's screen composable instead of duplicating its elements"
+);
+assert.ok(
+  byPath.get("app/src/main/kotlin/com/example/novaapp/screens/Home.kt").includes('"Hello"'),
+  "the Home screen should embed its own page elements"
+);
 assert.ok(files.every(file => file.content.length > 0), "generated files should not be empty");
+
+// Every Kotlin file must declare the app namespace package (otherwise references do not resolve).
+const kotlinFiles = files.filter(file => file.path.endsWith(".kt"));
+for (const file of kotlinFiles) {
+  assert.ok(
+    file.content.includes(`package com.example.novaapp`),
+    `${file.path} should declare the application namespace package`
+  );
+  assert.ok(!file.content.split("\n").some(line => line.startsWith("package ") && line.endsWith(";")),
+    `${file.path} must not use a semicolon after its package statement (invalid Kotlin)`);
+}
+// renderNovaComponents must be declared exactly once across the whole module (redeclaration is a compile error).
+const rendererDeclarations = kotlinFiles.reduce(
+  (count, file) => count + (file.content.match(/^fun renderNovaComponents\(/gm) ?? []).length, 0);
+assert.equal(rendererDeclarations, 1, "renderNovaComponents should be declared exactly once across generated files");
+assert.ok(
+  byPath.get("app/src/main/kotlin/com/example/novaapp/NovaElement.kt").includes("fun renderNovaComponents("),
+  "the shared renderer helper should live in NovaElement.kt"
+);
+// The launcher activity must be exported for API 31+ and must not reference missing resources.
+const manifest = byPath.get("app/src/main/AndroidManifest.xml");
+assert.ok(manifest.includes('android:exported="true"'), "the launcher activity must declare android:exported=\"true\"");
+assert.ok(!manifest.includes("@mipmap/ic_launcher"), "the manifest must not reference launcher icons that are not generated");
+// Compose compiler plugin must use the official id with declared versions in the root build.
+assert.ok(byPath.get("build.gradle.kts").includes('id("com.android.application") version'), "root build should pin the Android plugin version");
+assert.ok(byPath.get("app/build.gradle.kts").includes('id("org.jetbrains.kotlin.plugin.compose")'), "app build should use the official Compose compiler plugin id");
+// Page composables must not collide with each other or with reserved top-level names.
+const screenFiles = kotlinFiles.filter(file => file.path.includes("/screens/"));
+const screenFunctions = screenFiles.flatMap(file => [...file.content.matchAll(/^fun (\w+)\(/gm)].map(match => match[1]));
+assert.equal(new Set(screenFunctions).size, screenFunctions.length, "page composable names must be unique");
+// Duplicate page names must produce distinct files instead of overwriting each other.
+const dupProject = core.createEmptyProject("Duplicate pages");
+dupProject.pages[0].name = "Home";
+dupProject.pages.push({ id: "p-2", name: "Home", route: "/home2", components: [] });
+const dupFiles = codegen.generateAndroidProject(dupProject);
+const dupScreens = dupFiles.filter(file => file.path.includes("/screens/"));
+assert.equal(dupScreens.length, 2, "duplicate page names should still generate two screen files");
+assert.notEqual(dupScreens[0].path, dupScreens[1].path, "duplicate page names must map to distinct file paths");
 console.log("NOVA Codegen checks passed (runtime execution assertions included).");

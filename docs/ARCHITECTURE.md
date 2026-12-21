@@ -31,10 +31,11 @@ Important limitation: local browser storage is not cloud sync. Users should expo
 
 ## Added packages and build pipelines
 
-- `packages/nova-codegen`: deterministic Kotlin/Jetpack Compose project generation from the shared project document. It emits Gradle settings/build files, an `AndroidManifest.xml`, a `MainActivity`, Compose renderer helpers for the supported component types, and element emission for the first page.
+- `packages/nova-codegen`: deterministic Kotlin/Jetpack Compose project generation from the shared project document. It emits Gradle settings/root/app build files (pinned AGP/Kotlin/Compose-compiler versions), an `AndroidManifest.xml`, a `MainActivity`, a shared Compose renderer, one screen composable per page (deduplicated names), an entry composable for the first page, and data-model/API/AI-provider Kotlin files when those stores are present.
 - Data & Backend Studio stores (`dataModels`, `apiDefinitions`, `aiProviders`) are part of the shared versioned project document with bounded validation.
-- `.github/workflows/ci.yml`: install, typecheck, `pnpm test:core`, and studio build.
-- `.github/workflows/android.yml`: generate a native Android project from `scripts/sample-nova-project.json` and build it with Gradle (APK/AAB). Local generation: `node scripts/generate-android-project.mjs scripts/sample-nova-project.json <output-dir>`.
+- Gradle wrapper (`tools/gradle-wrapper/`) is copied into generated projects by `scripts/generate-android-project.mjs` and bundled into the studio's ZIP download.
+- `.github/workflows/ci.yml`: install, typecheck, `pnpm test:core`, studio build, and a generator smoke test.
+- `.github/workflows/android.yml`: generate a native Android project from `scripts/sample-nova-project.json` and build it with the generated Gradle wrapper on JDK 17 (APK/AAB, uploaded as artifacts). Local generation: `node scripts/generate-android-project.mjs scripts/sample-nova-project.json <output-dir>`.
 
 ## Verification strategy
 
