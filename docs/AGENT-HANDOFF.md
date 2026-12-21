@@ -41,9 +41,9 @@ The genuinely open work is runtime verification in a browser/device, an editor s
 
 ## Last commit
 
-`703e5f1 Add Data & Backend Studio stores, Kotlin code generator, CI workflows and repair VisualEditor JSX`
+`6779866 Fix generated Kotlin compile errors, emit per-page screens with Gradle wrapper, harden Android CI`
 
-(The resumed session's changes are staged/uncommitted at the time of writing; commit them after re-running the full verification suite.)
+All resumed-session changes are committed; the working tree is clean after the verification suite passed.
 
 ## Tests executed and actual results (this session)
 
@@ -61,7 +61,7 @@ The genuinely open work is runtime verification in a browser/device, an editor s
 
 ## Exact next steps
 
-1. Re-run `pnpm with 12.29.0 typecheck`, `test:core` and `build`, then commit the resumed session's changes.
+1. ~~Re-run `pnpm with 12.29.0 typecheck`, `test:core` and `build`, then commit the resumed session's changes.~~ Done — commit `6779866`, all three checks green.
 2. Add an editor surface for `dataModels`, `apiDefinitions`, `aiProviders` (with tests) — Phase 4's UI gap.
 3. Run browser runtime verification (IndexedDB persistence, autosave, image lifecycle, navigation, logic preview, native-ZIP download).
 4. Push and execute `.github/workflows/ci.yml` and `.github/workflows/android.yml`; record the real APK/AAB results in `docs/WORKLOG.md`.
