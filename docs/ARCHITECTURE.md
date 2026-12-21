@@ -26,20 +26,20 @@ Important limitation: local browser storage is not cloud sync. Users should expo
 
 ## Not implemented yet
 - Advanced visual-design capabilities beyond the current first implementation slice: full design-token system, responsive constraint engine, component variants and complete asset/font workflows.
-- Logic execution semantics, event/condition/action runtime, typed port compatibility, variables/functions behavior and component event binding. The initial visual graph editor and persisted graph foundation are implemented: page-scoped graphs, event/action/condition/variable/function nodes, tap-to-connect flow edges, touch dragging, node/edge selection and deletion, inspector editing, graph limits and local autosave. The graph editor currently authors structure only; it does not execute nodes.
+- Logic execution: implemented and covered by `pnpm test:core` — page-scoped graphs, event/action/condition/variable/function nodes, tap-to-connect flow edges, touch dragging, node/edge selection and deletion, inspector editing, graph limits and local autosave, plus the execution runtime (`runLogicGraph`), component event binding, preview execution and the replay-backed step debugger documented in `docs/LOGIC-RUNTIME.md`. Still open: formal typed port compatibility (ports are free-form strings today) and browser runtime verification of the graph interactions.
 - Automated browser/device runtime verification of IndexedDB persistence, autosave timing, interrupted saves and touch interactions.
 
 ## Added packages and build pipelines
 
 - `packages/nova-codegen`: deterministic Kotlin/Jetpack Compose project generation from the shared project document. It emits Gradle settings/root/app build files (pinned AGP/Kotlin/Compose-compiler versions), an `AndroidManifest.xml`, a `MainActivity`, a shared Compose renderer, one screen composable per page (deduplicated names), an entry composable for the first page, and data-model/API/AI-provider Kotlin files when those stores are present.
-- Data & Backend Studio stores (`dataModels`, `apiDefinitions`, `aiProviders`) are part of the shared versioned project document with bounded validation.
+- Data & Backend Studio stores (`dataModels`, `apiDefinitions`, `aiProviders`) are part of the shared versioned project document with bounded validation, and have a real editor surface: `apps/studio/src/DataStudio.tsx` (three tabs, add/edit/delete for models → collections → records → typed fields, endpoints and providers, live validity panel, autosave). Pure rules live in `apps/studio/src/lib/dataStudioRules.ts` so they can be tested without a browser.
 - Gradle wrapper (`tools/gradle-wrapper/`) is copied into generated projects by `scripts/generate-android-project.mjs` and bundled into the studio's ZIP download.
 - `.github/workflows/ci.yml`: install, typecheck, `pnpm test:core`, studio build, and a generator smoke test.
 - `.github/workflows/android.yml`: generate a native Android project from `scripts/sample-nova-project.json` and build it with the generated Gradle wrapper on JDK 17 (APK/AAB, uploaded as artifacts). Local generation: `node scripts/generate-android-project.mjs scripts/sample-nova-project.json <output-dir>`.
 
 ## Verification strategy
 
-- `pnpm test:core` runs a dependency-light Node-based verification suite against the TypeScript project model. It covers valid project creation, serialization round-trips, invalid metadata, duplicate routes and nested IDs, dangling image references, portable asset round-trips, missing/duplicate assets and legacy bundle compatibility.
+- `pnpm test:core` runs four Node-based verification suites: `scripts/test-project-core.mjs` (project model, serialization round-trips, invalid metadata, duplicate routes and nested IDs, dangling image references, portable asset round-trips, legacy bundle compatibility, logic runtime/debugger, data/API/AI store rules and limits), `scripts/test-nova-codegen.mjs` (generated Kotlin/Gradle/manifest contents and compile-error regressions), `scripts/test-data-studio.mjs` (Data Studio pure rules) and `scripts/test-data-studio-ui.mjs` (server-rendered Data Studio through Vite's SSR pipeline, so the React render path executes without a browser).
 - `pnpm typecheck` checks the workspace TypeScript projects.
 - `pnpm build` runs the studio TypeScript check and production Vite build.
 - Browser/device verification remains a separate required gate for IndexedDB persistence, autosave timing, interrupted saves, before-unload protection, image lifecycle, responsive layout and touch interactions. Passing static checks alone does not close this gate.

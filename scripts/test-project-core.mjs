@@ -565,3 +565,43 @@ badProviderProject.aiProviders[0].kind = "unknown";
 assert.ok(core.validateProject(badProviderProject).some(message => message.includes("AI provider 1 is invalid")), "unsupported AI provider kinds should be rejected");
 const noStoresProject = structuredClone(project);
 assert.deepEqual(core.validateProject(noStoresProject), [], "projects without data stores should remain valid");
+
+// Store limits and field rules enforced by the project model.
+const tooManyModels = structuredClone(project);
+tooManyModels.dataModels = Array.from({ length: 51 }, (_, index) => ({ id: `dm-${index}`, name: `Model ${index}`, collections: [] }));
+assert.ok(core.validateProject(tooManyModels).some(message => message.includes("no more than 50 models")), "more than 50 data models should be rejected");
+
+const tooManyCollections = structuredClone(project);
+tooManyCollections.dataModels = [{ id: "dm-limit", name: "Wide", collections: Array.from({ length: 21 }, (_, index) => ({ id: `c-${index}`, name: `c${index}`, records: [] })) }];
+assert.ok(core.validateProject(tooManyCollections).some(message => message.includes("is invalid")), "more than 20 collections in one model should be rejected");
+
+const tooManyCollectionTotal = structuredClone(project);
+tooManyCollectionTotal.dataModels = Array.from({ length: 30 }, (_, modelIndex) => ({
+  id: `dm-total-${modelIndex}`, name: `Model ${modelIndex}`,
+  collections: Array.from({ length: 18 }, (_, index) => ({ id: `t-${modelIndex}-${index}`, name: `c${index}`, records: [] }))
+}));
+assert.ok(core.validateProject(tooManyCollectionTotal).some(message => message.includes("more than 500 data model collections")), "more than 500 collections in total should be rejected");
+
+const tooManyRecords = structuredClone(project);
+tooManyRecords.dataModels = [{ id: "dm-records", name: "Big", collections: [{ id: "c-records", name: "rows", records: Array.from({ length: 201 }, (_, index) => ({ id: `r-${index}`, fields: {} })) }] }];
+assert.ok(core.validateProject(tooManyRecords).some(message => message.includes("is invalid")), "more than 200 records in one collection should be rejected");
+
+const tooManyApis = structuredClone(project);
+tooManyApis.apiDefinitions = Array.from({ length: 201 }, (_, index) => ({ id: `api-${index}`, name: `Endpoint ${index}`, method: "GET", path: `/api/${index}` }));
+assert.ok(core.validateProject(tooManyApis).some(message => message.includes("no more than 200 definitions")), "more than 200 API definitions should be rejected");
+
+const tooManyProviders = structuredClone(project);
+tooManyProviders.aiProviders = Array.from({ length: 51 }, (_, index) => ({ id: `ai-${index}`, name: `Provider ${index}`, kind: "openai", model: "m" }));
+assert.ok(core.validateProject(tooManyProviders).some(message => message.includes("no more than 50 providers")), "more than 50 AI providers should be rejected");
+
+const relativePathApi = structuredClone(project);
+relativePathApi.apiDefinitions = [{ id: "api-rel", name: "Relative", method: "GET", path: "api/users" }];
+assert.ok(core.validateProject(relativePathApi).some(message => message.includes("API definition 1 is invalid")), "API paths must start with a slash");
+
+const blankModel = structuredClone(project);
+blankModel.dataModels = [{ id: "dm-blank", name: "   ", collections: [] }];
+assert.ok(core.validateProject(blankModel).some(message => message.includes("Data model 1 is invalid")), "blank data model names should be rejected");
+
+const blankProviderModel = structuredClone(project);
+blankProviderModel.aiProviders = [{ id: "ai-blank", name: "Local", kind: "local", model: "  " }];
+assert.ok(core.validateProject(blankProviderModel).some(message => message.includes("AI provider 1 is invalid")), "blank AI model names should be rejected");

@@ -49,3 +49,25 @@ Verification run in this session:
 - `node scripts/generate-android-project.mjs scripts/sample-nova-project.json <dir>` — generates 12 project files + Gradle wrapper (4 wrapper files) with no errors.
 
 Not executed (stated explicitly): compiling the generated project (no JDK/Gradle/Android SDK on this host), the GitHub Actions workflows (no runner here), and browser/Android runtime verification of the studio UI (no browser/device available in this session).
+
+## 2026-12-21 — Data & Backend Studio editor (Phase 4 UI gap)
+
+- Added `apps/studio/src/DataStudio.tsx`: a real editor for the `dataModels`, `apiDefinitions` and `aiProviders` stores, opened from the Visual Design Studio toolbar (**Data** button, which saves first, exactly like the Logic button).
+  - Three tabs (Data models / API / AI providers) with counts, add and delete for every level: model → collection → record → typed field; endpoint (name, method, path, description); provider (name, kind, model, endpoint).
+  - Enforces the project model's limits before they can break save/export: 50 models, 20 collections per model, 500 collections total, 200 records per collection, 200 endpoints, 50 providers, field names 1–128 characters, paths starting with “/”.
+  - Live status panel runs `validateProject` and shows only the store-related messages, plus single-flight 700 ms autosave and an explicit Save button.
+  - Dark-theme and responsive styles added to `styles.css` (`data-*` classes).
+- Extracted the pure logic into `apps/studio/src/lib/dataStudioRules.ts` (`LIMITS`, `FIELD_TYPES`, `coerceField`, `parseNumberInput`, `isFieldNameValid`, `filterStoreIssues`) so it is testable without a browser.
+- Fixed two real data-loss bugs found while writing it:
+  - A field rename to a blank, oversized or already-used name silently merged/dropped fields — renames now commit on blur/Enter through `FieldNameInput` and are rejected (draft reverts) when invalid.
+  - Numeric input used `Number(raw)`, which yields `NaN` for bad text and serialises to `null` in JSON — `parseNumberInput` keeps unparseable text as text, and `coerceField` keeps the original value when a type change cannot be represented, so the type selector flips back instead of lying.
+- Added `scripts/test-data-studio.mjs` (rules and limits, plus an end-to-end check that helper-built values pass `validateProject`) and `scripts/test-data-studio-ui.mjs` (server-renders `DataStudio` through Vite's SSR pipeline and asserts real markup, valid/invalid status, and empty states — no browser required). `pnpm test:core` now runs four suites.
+- Strengthened `scripts/test-project-core.mjs` with store-limit and field-rule cases: >50 models, >20 collections in a model, >500 collections total, >200 records, >200 endpoints, >50 providers, relative API path, blank model name, blank AI model name.
+- Corrected stale documentation claims in `docs/ARCHITECTURE.md` (the logic graph does execute — runtime, preview and debugger are implemented; and the data stores now have an editor surface), and replaced the dashboard rail labels that advertised studios as "coming in a later phase" with accurate descriptions.
+
+Verification run in this session:
+- `pnpm with 12.29.0 -r typecheck` — passes for all 3 workspace packages.
+- `pnpm with 12.29.0 test:core` — all four suites: "NOVA Project Core checks passed", "NOVA Codegen checks passed", "NOVA Data Studio rules checks passed", "NOVA Data Studio render checks passed".
+- `pnpm with 12.29.0 build` — Vite production build succeeds (1588 modules).
+
+Not executed (stated explicitly): interaction in a real browser (clicks, autosave timing, IndexedDB writes, touch), the GitHub Actions workflows, and compilation of the generated Android project (no JDK/Android SDK on this host).

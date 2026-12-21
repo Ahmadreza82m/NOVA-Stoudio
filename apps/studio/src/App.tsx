@@ -6,13 +6,14 @@ import JSZip from "jszip";
 import { assetRepository, projectRepository } from "./lib/projectRepository";
 import VisualEditor from "./VisualEditor";
 import LogicStudio from "./LogicStudio";
+import DataStudio from "./DataStudio";
 
 type Notice = { kind: "success" | "error"; text: string };
 function App() {
   const [theme, setTheme] = useState<"light" | "dark">(() => { try { return localStorage.getItem("nova-theme") === "dark" ? "dark" : "light"; } catch { return "light"; } });
   const [projects, setProjects] = useState<NovaProject[]>([]);
   const [activeProject, setActiveProject] = useState<NovaProject | null>(null);
-  const [activeStudio, setActiveStudio] = useState<"design" | "logic">("design");
+  const [activeStudio, setActiveStudio] = useState<"design" | "logic" | "data">("design");
   const [ready, setReady] = useState(false);
   const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
@@ -252,10 +253,11 @@ function App() {
     if (importRef.current) importRef.current.value="";
   }
   const visible = projects.filter(p => p.name.toLowerCase().includes(query.toLowerCase()));
+  if (activeProject && activeStudio === "data") return <DataStudio key={activeProject.id} project={activeProject} theme={theme} onToggleTheme={() => setTheme(value => value === "dark" ? "light" : "dark")} onBack={() => { void projectRepository.get(activeProject.id).then(latest => { if (latest) setActiveProject(latest); setActiveStudio("design"); }).catch(() => setActiveStudio("design")); }} />;
   if (activeProject && activeStudio === "logic") return <LogicStudio key={activeProject.id} project={activeProject} theme={theme} onToggleTheme={() => setTheme(value => value === "dark" ? "light" : "dark")} onBack={() => { void projectRepository.get(activeProject.id).then(latest => { if (latest) setActiveProject(latest); setActiveStudio("design"); }).catch(() => setActiveStudio("design")); }} />;
-  if (activeProject) return <VisualEditor key={activeProject.updatedAt} project={activeProject} theme={theme} onToggleTheme={() => setTheme(value => value === "dark" ? "light" : "dark")} onOpenLogic={() => setActiveStudio("logic")} onBack={() => { setActiveProject(null); setActiveStudio("design"); void refresh(); }} />;
+  if (activeProject) return <VisualEditor key={activeProject.updatedAt} project={activeProject} theme={theme} onToggleTheme={() => setTheme(value => value === "dark" ? "light" : "dark")} onOpenLogic={() => setActiveStudio("logic")} onOpenData={() => setActiveStudio("data")} onBack={() => { setActiveProject(null); setActiveStudio("design"); void refresh(); }} />;
   return <main className="shell">
-    <aside className="rail"><div className="brand-mark">N</div><button className="rail-button active" aria-label="Projects"><FolderKanban size={19}/></button><button className="rail-button" aria-label="Design studio — coming in a later phase" title="Design studio — coming in a later phase" disabled><Layers3 size={19}/></button><button className="rail-button" aria-label="Logic studio — coming in a later phase" title="Logic studio — coming in a later phase" disabled><Workflow size={19}/></button><button className="rail-button" aria-label="Code — coming in a later phase" title="Code — coming in a later phase" disabled><Code2 size={19}/></button><div className="rail-spacer"/><button className="rail-button" aria-label="Settings — not available yet" title="Settings — not available yet" disabled><Settings2 size={19}/></button><div className="avatar">AR</div></aside>
+    <aside className="rail"><div className="brand-mark">N</div><button className="rail-button active" aria-label="Projects"><FolderKanban size={19}/></button><button className="rail-button" aria-label="Design studio — open a project first" title="Design studio — open a project first" disabled><Layers3 size={19}/></button><button className="rail-button" aria-label="Logic studio — open a project first" title="Logic studio — open a project first" disabled><Workflow size={19}/></button><button className="rail-button" aria-label="Code generation — use Generate native project on a project card" title="Code generation — use Generate native project on a project card" disabled><Code2 size={19}/></button><div className="rail-spacer"/><button className="rail-button" aria-label="Settings — not available yet" title="Settings — not available yet" disabled><Settings2 size={19}/></button><div className="avatar">AR</div></aside>
     <section className="workspace">
       <header className="topbar"><div className="wordmark">NOVA <span>STUDIO</span></div><div className="topbar-right"><span className="local-indicator"><i/> Saved locally</span><button className="icon-button" aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} aria-pressed={theme === "dark"} title={theme === "dark" ? "Light theme" : "Dark theme"} onClick={() => setTheme(value => value === "dark" ? "light" : "dark")}><>{theme === "dark" ? <Sun size={17}/> : <Moon size={17}/>}</></button><button className="icon-button" aria-label="Search projects" onClick={()=>document.getElementById("project-search")?.focus()}><Search size={18}/></button></div></header>
       <div className="content">

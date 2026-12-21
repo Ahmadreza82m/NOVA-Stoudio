@@ -58,6 +58,8 @@ NOVA Studio is a mobile-first authoring environment for creating native Android 
 
 Projects can carry a versioned data model (collections and primitive records), API definitions (method, path, name) and optional AI provider configuration (openai, anthropic, local). These stores are validated by the project model, survive project export/import, and are part of the shared project document.
 
+**Data & Backend Studio** is the editor for those stores: open a project, then choose **Data** in the editor toolbar. It has three tabs — data models (models → collections → records → typed fields), API definitions (method, path, description) and AI providers (kind, model, optional endpoint) — with add/edit/delete, the same limits the project model enforces (50 models, 20 collections per model, 500 collections, 200 records, 200 endpoints, 50 providers), a live validity panel, and single-flight autosave to IndexedDB. Field renames commit on blur and are rejected when they would collide, and numeric input never writes `NaN` into the project.
+
 ## Native code generation
 
 `@nova/nova-codegen` turns a validated project into a deterministic Android project: Gradle settings/root/app build files with pinned plugin versions, an `AndroidManifest.xml` (exported launcher activity, no missing resource references), a `MainActivity`, a shared Compose renderer (`NovaElement.kt`), one `screens/<Page>.kt` composable per page with collision-safe names, an entry `NovaGeneratedApp.kt` that renders the first page, and — when the project defines them — `DataModels.kt`, `ApiDefinitions.kt` and `AiProviders.kt`. Every generated Kotlin file declares the application namespace package.
