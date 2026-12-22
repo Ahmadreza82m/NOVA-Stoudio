@@ -11,7 +11,7 @@ import {
   type NovaProject
 } from "@nova/project-core";
 import { projectRepository } from "./lib/projectRepository";
-import { FIELD_TYPES, LIMITS, coerceField, filterStoreIssues, isFieldNameValid, parseNumberInput } from "./lib/dataStudioRules";
+import { FIELD_TYPES, LIMITS, addFieldToRecord, coerceField, filterStoreIssues, parseNumberInput, renameFieldKey, writeFieldValue } from "./lib/dataStudioRules";
 
 type Props = { project: NovaProject; theme: "light" | "dark"; onToggleTheme: () => void; onBack: () => void };
 type Tab = "models" | "apis" | "ai";
@@ -159,21 +159,29 @@ export default function DataStudio({ project: initialProject, theme, onToggleThe
   function setFieldValue(model: NovaDataModel, collectionId: string, recordId: string, key: string, value: string | number | boolean | null) {
     updateCollection(model, collectionId, current => ({
       ...current,
-      records: current.records.map(record => record.id === recordId ? { ...record, fields: { ...record.fields, [key]: value } } : record)
+      records: current.records.map(record => {
+        if (record.id !== recordId) return record;
+        // A write that still carries a stale key (e.g. during a rename) is dropped
+        // instead of creating a field the user never added.
+        const fields = writeFieldValue(record.fields, key, value);
+        return fields ? { ...record, fields } : record;
+      })
     }));
   }
   function renameField(model: NovaDataModel, collectionId: string, recordId: string, oldKey: string, newKey: string): boolean {
-    // Ignore blank, oversized or duplicate target names so a rename can never drop or merge fields.
-    if (newKey === oldKey) return true;
-    const target = model.collections.find(item => item.id === collectionId)?.records.find(item => item.id === recordId);
-    if (!target || !isFieldNameValid(newKey) || Object.prototype.hasOwnProperty.call(target.fields, newKey)) return false;
+    // Decide from the state this event was rendered with; setState updaters may run
+    // later, so the result must not be read back from them.
+    const record = model.collections.find(item => item.id === collectionId)?.records.find(item => item.id === recordId);
+    if (!record) return false;
+    const fields = renameFieldKey(record.fields, oldKey, newKey);
+    if (!fields) return false;
+    if (fields === record.fields) return true;
     updateCollection(model, collectionId, current => ({
       ...current,
-      records: current.records.map(record => {
-        if (record.id !== recordId) return record;
-        const fields: Record<string, string | number | boolean | null> = {};
-        for (const [key, value] of Object.entries(record.fields)) fields[key === oldKey ? newKey : key] = value;
-        return { ...record, fields };
+      records: current.records.map(item => {
+        if (item.id !== recordId) return item;
+        const next = renameFieldKey(item.fields, oldKey, newKey);
+        return next ? { ...item, fields: next } : item;
       })
     }));
     return true;
@@ -190,12 +198,13 @@ export default function DataStudio({ project: initialProject, theme, onToggleThe
     }));
   }
   function addField(model: NovaDataModel, collectionId: string, recordId: string) {
-    const record = model.collections.find(item => item.id === collectionId)?.records.find(item => item.id === recordId);
-    if (!record) return;
-    let index = Object.keys(record.fields).length + 1;
-    let key = `field_${index}`;
-    while (Object.prototype.hasOwnProperty.call(record.fields, key)) { index += 1; key = `field_${index}`; }
-    setFieldValue(model, collectionId, recordId, key, "");
+    updateCollection(model, collectionId, current => ({
+      ...current,
+      records: current.records.map(record => {
+        if (record.id !== recordId) return record;
+        return { ...record, fields: addFieldToRecord(record.fields).fields };
+      })
+    }));
   }
 
   function addApi() {
@@ -233,7 +242,7 @@ export default function DataStudio({ project: initialProject, theme, onToggleThe
 
   return <main className="editor-shell logic-shell">
     <header className="editor-topbar">
-      <button className="editor-back" onClick={onBack} aria-label="Back to projects"><ArrowLeft size={18}/></button>
+      <button className="editor-back" onClick={onBack} aria-label="Back to design editor"><ArrowLeft size={18}/></button>
       <div className="editor-project-title"><span className="editor-brand">NOVA <b>STUDIO</b></span><i/><strong>{project.name}</strong></div>
       <div className="editor-actions">
         <button className="logic-open-button" onClick={() => void save()} disabled={saving}><Check size={14}/> {saving ? "Saving…" : "Save"}</button>

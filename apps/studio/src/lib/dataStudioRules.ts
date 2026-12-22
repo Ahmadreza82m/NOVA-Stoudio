@@ -50,6 +50,47 @@ export function isFieldNameValid(key: string): boolean {
 }
 
 /**
+ * Write a value into an existing field. Unknown keys are ignored: fields are only
+ * created through {@link addFieldToRecord}, so a write that still holds a stale key
+ * (for example right after a rename) can never spawn a phantom field.
+ * Returns null when the write must be discarded.
+ */
+export function writeFieldValue(
+  fields: Record<string, string | number | boolean | null>,
+  key: string,
+  value: string | number | boolean | null
+): Record<string, string | number | boolean | null> | null {
+  if (!Object.prototype.hasOwnProperty.call(fields, key)) return null;
+  return { ...fields, [key]: value };
+}
+
+/** Create a new field with a unique, non-blank name and an empty value. */
+export function addFieldToRecord(
+  fields: Record<string, string | number | boolean | null>
+): { key: string; fields: Record<string, string | number | boolean | null> } {
+  let index = Object.keys(fields).length + 1;
+  let key = `field_${index}`;
+  while (Object.prototype.hasOwnProperty.call(fields, key)) { index += 1; key = `field_${index}`; }
+  return { key, fields: { ...fields, [key]: "" } };
+}
+
+/**
+ * Rename a field key. Returns null when the rename must be discarded: blank or
+ * oversized names and collisions with another field never modify the record.
+ */
+export function renameFieldKey(
+  fields: Record<string, string | number | boolean | null>,
+  oldKey: string,
+  newKey: string
+): Record<string, string | number | boolean | null> | null {
+  if (newKey === oldKey) return fields;
+  if (!isFieldNameValid(newKey) || Object.prototype.hasOwnProperty.call(fields, newKey)) return null;
+  const next: Record<string, string | number | boolean | null> = {};
+  for (const [key, value] of Object.entries(fields)) next[key === oldKey ? newKey : key] = value;
+  return next;
+}
+
+/**
  * Keep only the validation messages that belong to the Data & Backend stores,
  * so unrelated project problems do not appear in this studio's status panel.
  */

@@ -88,4 +88,27 @@ assert.deepEqual(errors, [], `values built from the editor helpers must validate
 assert.equal(typeof project.dataModels[0].collections[0].records[0].fields.age, "number", "age stays a number");
 assert.equal(project.dataModels[0].collections[0].records[0].fields.note, "abc", "failed numeric coercion stays text");
 
+// Regression for a real browser finding: renaming a field and writing its value in the
+// same tick used to produce { age: "", field_1: 42 } instead of { age: 42 }, because a
+// write carrying the stale key spread a new field into the record.
+const renamed = rules.renameFieldKey({ field_1: 42 }, "field_1", "age");
+assert.deepEqual(renamed, { age: 42 }, "a rename moves the value with its key");
+assert.equal(rules.writeFieldValue(renamed, "field_1", 7), null, "a stale-key write must be discarded, not create a field");
+assert.deepEqual(renamed, { age: 42 }, "the record must stay unchanged after a discarded write");
+assert.deepEqual(rules.writeFieldValue(renamed, "age", 43), { age: 43 }, "writes to the current key still work");
+assert.equal(rules.renameFieldKey({ age: 1 }, "age", "age").age, 1, "renaming to the same name is a no-op");
+assert.equal(rules.renameFieldKey({ age: 1, name: "x" }, "age", "name"), null, "renaming onto an existing field is rejected");
+assert.equal(rules.renameFieldKey({ age: 1 }, "age", "   "), null, "blank field names are rejected");
+const missingKey = rules.renameFieldKey({ age: 1 }, "missing", "other");
+assert.equal(missingKey.age, 1, "renaming a missing key must not drop fields");
+assert.equal(missingKey.other, undefined, "renaming a missing key must not create a field");
+assert.deepEqual(rules.writeFieldValue(rules.renameFieldKey({ field_1: "" }, "field_1", "age"), "field_1", 42), null, "the exact browser race now leaves a single field named age");
+const added = rules.addFieldToRecord({ age: 1 });
+assert.equal(added.key, "field_2", "new field names skip used numbers");
+assert.equal(added.fields.field_2, "", "a new field starts empty");
+assert.equal(Object.keys(added.fields).length, 2, "adding a field keeps existing fields");
+assert.equal(rules.addFieldToRecord({}).key, "field_1", "the first field is field_1");
+const afterRace = rules.renameFieldKey({ field_1: "" }, "field_1", "age");
+assert.deepEqual(Object.keys(afterRace), ["age"], "the race must not leave two fields behind");
+
 console.log("NOVA Data Studio rules checks passed.");

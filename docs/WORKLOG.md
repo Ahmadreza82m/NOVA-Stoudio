@@ -71,3 +71,29 @@ Verification run in this session:
 - `pnpm with 12.29.0 build` — Vite production build succeeds (1588 modules).
 
 Not executed (stated explicitly): interaction in a real browser (clicks, autosave timing, IndexedDB writes, touch), the GitHub Actions workflows, and compilation of the generated Android project (no JDK/Android SDK on this host).
+
+## 2026-12-22 — Browser runtime verification (part 1) + Data Studio race fix
+
+Real browser runs against the production build served at `http://127.0.0.1:4173/` (in-app Chromium WebView), driving the UI through the browser automation tools.
+
+### Data & Backend Studio — verified working
+- Project creation, open, and persistence across a full page reload (IndexedDB `nova-studio`).
+- Data Studio opens from the editor toolbar with no console errors; three tabs render with live counts.
+- Model → collection → record → field creation through the UI; inspector fields (name, type, value) edit correctly.
+- **Race bug found by reading IndexedDB state**: renaming a field and writing its value in the same tick produced `{ age: "", field_1: 42 }` — a phantom field created by a write carrying a stale key.
+  - Fix: `writeFieldValue` discards writes to unknown keys (fields are only created through `addFieldToRecord`); renames go through `renameFieldKey`, which rejects blank/oversized/colliding names; `renameField` validates against the rendered state instead of reading back from deferred `setState` updaters.
+  - Verified after the fix in the browser: rename applied (`field_1 → score`), the stale-key write was dropped (no phantom field), a normal write applied (`score: 43`), and a colliding rename (`score → age`) was rejected without merging or dropping fields.
+- API tab: endpoint creation, method/path/description editing, inline warning for a path without a leading `/`, and the status panel showing the exact message `API definition 1 is invalid.`; restoring `/api/users` cleared it.
+- AI tab: provider creation, `kind`/`model` editing; `gpt-4o` and the endpoint definition persisted to IndexedDB after Save.
+
+### Design & Logic studios — verified working
+- Adding a `Text` component, editing its text, **Undo** (text reverted) and **Redo** (text reapplied), Save, then a full reload: `NOVA browser test` was still present in IndexedDB and in the layer tree.
+- Logic Studio opens from the toolbar with its node palette, graph selector, connect mode, inspector and runtime sandbox; the empty-graph state renders correctly.
+- Label fix: the back button in Logic Studio and Data Studio was labelled "Back to projects" but actually returns to the Design editor — both now read "Back to design editor".
+- One `MutationObserver` console error was observed once on the first project open; it did not reproduce in three subsequent attempts, and no project source uses `MutationObserver` (the only occurrence in the bundle is Vite's modulepreload polyfill observing `document`). Recorded as a tooling/environment artefact, not a product defect.
+
+### Not verified (blocked by the environment)
+- Connecting nodes on the logic canvas and running a graph in the browser: the in-app browser stopped rendering (screenshots returned blank frames while the DOM still had content) and pointer events stopped reaching the page (a click listener on `document` recorded zero events). Reloads and new tabs did not restore it, so interaction testing was stopped rather than faked.
+- Logic graph execution, the debugger UI, the native-project ZIP download and the native preview interactions remain unverified in a browser.
+
+Verification run in this session: `pnpm with 12.29.0 -r typecheck` (3 packages), `pnpm with 12.29.0 test:core` (four suites), `pnpm with 12.29.0 build` (1588 modules) — all pass.

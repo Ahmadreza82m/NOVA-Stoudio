@@ -187,7 +187,7 @@ export default function LogicStudio({ project: initialProject, theme, onToggleTh
   const pageName = activeFunction ? `Function · ${activeFunction.name}` : project.pages.find(page => page.id === activePageId)?.name ?? "Page";
   return <main className="editor-shell logic-shell">
     <header className="editor-topbar">
-      <button className="editor-back" onClick={onBack} aria-label="Back to projects"><ArrowLeft size={18}/></button>
+      <button className="editor-back" onClick={onBack} aria-label="Back to design editor"><ArrowLeft size={18}/></button>
       <div className="editor-project-title"><span className="editor-brand">NOVA <b>STUDIO</b></span><i/><strong>{project.name}</strong></div>
       <div className="editor-actions"><button className="history-button theme-toggle" onClick={onToggleTheme} aria-label="Toggle theme">{theme === "dark" ? "☀" : "☾"}</button><span className={saved ? "save-state" : "save-state unsaved"} role="status">{saved ? <Check size={13}/> : null}{saving ? "Saving…" : saved ? "Saved" : "Unsaved"}</span></div>
     </header>
