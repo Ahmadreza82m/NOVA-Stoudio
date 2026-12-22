@@ -173,3 +173,29 @@ The in-app browser's **trusted pointer input is still broken** (screenshots stay
 - A real request to `api.openai.com` failed at the network layer and the studio reported `The provider could not be reached. Check the endpoint URL and your network connection.` (the raw `Failed to fetch` copy was replaced with this after the first run).
 - **Full happy path with a local endpoint**: added a `local` provider `Mock local · mock-1` in Data Studio pointing at `scripts/mock-ai-endpoint.py` (a mock OpenAI-compatible server with CORS preflight, started for this verification only), saved it, then generated from the AI Studio: real fetch → parsed `4 components ready` (column + text + input + button), tree rendered with 3 nested rows, log `Generated 4 components.`
 - Insert → `Inserted 4 components into “Home”.`, state `Unsaved changes` → Save → `Saved on this device` → full page reload → layer tree shows all 6 elements restored from IndexedDB.
+
+## 2026-12-23 — Logic Studio runtime verification, debugger fix, Android build pipeline
+
+### Browser verification (Logic Studio — phase 3, previously the open item)
+- **Connect flow works with real clicks**: enabled *Connect nodes*, tapped the `Screen opened` event node (status → `Choose destination…`, node marked `connect-source`), tapped the `Show message` node → `2 nodes / 1 connections`, the edge rendered and the button returned to normal. This closes the "canvas connect still unverified" item.
+- **Run graph executes the real runtime**: `Run graph` produced `completed`, `2 steps`, `1 effects`, `2 traced nodes`, an *Execution debugger* timeline (`Screen opened` → `Show message`), the `show_message` effect and the node-ID trace, plus `Logic graph saved on this device.`
+
+### Bug found and fixed: the debugger could never start
+- `createLogicExecutionSession` returns `result.status: "stopped"` (nothing has executed yet), and `LogicStudio` disabled Step/Continue whenever the status was `stopped` — so after *Start debugger* both buttons were permanently disabled and the step-through was unreachable.
+- Fix: the button rules moved into a pure module `apps/studio/src/lib/logicDebugger.ts` (`debuggerControlState`) that mirrors the session guard in `project-core` (`stepBudget > 0 && finished`), plus honest status labels: `Ready · no nodes executed` → `Step-by-step session` → `Paused at breakpoint` / `Execution completed` / `Execution stopped` / `Execution limit reached · Reset to run again`.
+- Verified in the browser with the new build: Start → Step (enabled, `Step-by-step session`) → Step (`Execution completed`, both buttons disabled).
+- New suite `scripts/test-logic-debugger.mjs` (12th suite in `test:core`): fresh session must be steppable, mid-execution, breakpoint pause, continue-to-completion, unmatched-event stop, exhausted budget, and reset — regression tests for this exact bug.
+
+### Android build pipeline (phase 10) — GitHub Actions
+- CI workflow is **green on GitHub** (typecheck, 12 suites, studio build, generator smoke test) — the "needs a runner" caveat is gone.
+- Android workflow iterated to a real failure cause:
+  1. `android-actions/setup-android@v3` failed on modern runners (`sdkmanager tools` no longer exists) → dropped; GitHub runners already ship a licensed SDK.
+  2. Generated `settings.gradle.kts` had no `include(":app")` → `Task 'assembleRelease' not found in root project` → added (and asserted in `scripts/test-nova-codegen.mjs`).
+  3. Missing `android.useAndroidX=true` → `:app:checkReleaseAarMetadata` failed on androidx.* → the generator now emits `gradle.properties`.
+  4. Job logs are not downloadable from this network, so the workflow now prints the **actual Gradle failure cause** (not the stack trace) as `::error::` annotations, readable via `gh run view`.
+- `scripts/test-code-studio-ui.mjs` file-count assertions now derive from `generateAndroidProject` instead of hardcoded numbers.
+
+### Local Android build environment (new capability)
+- The AntiGem `android-dev` extension's proot Ubuntu container has JDK + Android SDK (`android-setup.sh status`: java=yes sdk=yes, platforms android-36/37).
+- Gradle 8.7 wrapper distribution downloaded and installed into the container's wrapper cache (`services.gradle.org` times out inside the container at 10 s).
+- First real local attempt reached dependency resolution and failed only on network (`maven.aliyun.com` mirror unreachable) — not on generated code; a retry is in progress.
