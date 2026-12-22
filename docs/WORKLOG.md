@@ -97,3 +97,31 @@ Real browser runs against the production build served at `http://127.0.0.1:4173/
 - Logic graph execution, the debugger UI, the native-project ZIP download and the native preview interactions remain unverified in a browser.
 
 Verification run in this session: `pnpm with 12.29.0 -r typecheck` (3 packages), `pnpm with 12.29.0 test:core` (four suites), `pnpm with 12.29.0 build` (1588 modules) — all pass.
+
+## 2026-12-22 — Code Studio, Component Library, Preview Studio (phases 8, 5, 7)
+
+### Phase 8 — Code Generator Studio (UI over the existing generator)
+- Extracted the ZIP/download/copy helpers shared by the dashboard and the new studio into `apps/studio/src/lib/nativeExport.ts` (`buildNativeProjectZip`, `nativeZipFileName`, `downloadBlob`, `copyText`); `App.tsx` now uses them instead of its own copy, so there is exactly one ZIP implementation.
+- New `apps/studio/src/CodeStudio.tsx`: file tree of the real `generateAndroidProject` output (paths, counts of Kotlin sources / Gradle scripts / screen composables / validation issues), a searchable source viewer with line numbers, copy-file and ZIP actions, and the validation panel showing the project's real `validateProject` messages.
+- Wired into `App.tsx` (`activeStudio` gains `"code"`) and the Visual editor toolbar ("Code", save-then-open like Logic/Data). `code-*` styles added, including dark theme and responsive rules.
+- Test: `scripts/test-code-studio-ui.mjs` — SSR render checks file list, default file content, line numbers, counts (8 files / 4 Kotlin / 3 Gradle / 1 screen), the exact `API definition 1 is invalid.` message for a broken project, and that `nativeExport` exposes the shared ZIP helpers.
+
+### Phase 5 — Component Library (saved reusable components)
+- Model: `NovaProject.componentLibrary?: NovaLibraryComponent[]` plus `validateComponentLibraryStore` in `packages/project-core` — entry count ≤ 100, unique IDs, unique names (case/space-insensitive), name ≤ 80, description ≤ 300, timestamps, template trees validated to depth 64 and 2000 components, image `assetId` references collected into the project's asset-reference set so a template pointing at a deleted image fails validation. Projects without a library stay valid and export/import round-trips.
+- Pure logic: `apps/studio/src/lib/componentLibrary.ts` — `instantiateComponent` (deep clone with fresh IDs; the test caught a shallow-copy bug where nested prop objects were shared with the saved template), `countComponents`, `templateDepth`, `insertionRejection` (5000-element budget and 64-level depth), `libraryRejection`, `createLibraryEntry`.
+- UI: a "My library" panel in the Visual editor — save the selected element under a name, insert a saved template (into the selected container when one is selected), delete, with honest empty/disabled states and inline notices for limit, duplicate-name and no-selection rejections.
+- Tests: `scripts/test-component-library.mjs` (limits, clone isolation, insertion rejection, save/insert end-to-end through `validateProject`) and `scripts/test-visual-editor-ui.mjs` (SSR render of the library panel, toolbar wiring, empty state).
+
+### Phase 7 — Preview Studio (interactive runtime)
+- New `apps/studio/src/lib/previewRuntime.ts` — a pure `runPreviewEvent(project, {pageId, eventName, payload})` that runs the same logic runtime as the editor: applies `set_component_property` (deep), `show_message`, `variables` and `routeParams`, follows `navigate` into the destination screen's `screen.open` graph, and stops at 12 page transitions with an explicit warning. Building it exposed and fixed a real ordering bug: the destination screen's effects were computed but discarded before being applied.
+- New `apps/studio/src/PreviewStudio.tsx` — device frames (Phone / Tablet / Foldable / Desktop, portrait/landscape), zoom, per-screen selector, the real component tree rendered by the editor's `PreviewComponent` in a new `previewMode` (no selection, no drag), a toast for `show_message`, and a Runtime panel with screen/element/variable counts plus an activity log of events, messages and warnings.
+- `PreviewComponent` is now exported and shared instead of duplicated; `updateNested` moved to `previewRuntime` and is used by the Visual editor too.
+- Tests: `scripts/test-preview-runtime.mjs` (effects, nested updates, navigation + route params, loop cap, invalid destination, unwired screen, unmatched event, input purity) and `scripts/test-preview-studio-ui.mjs` (SSR render of toolbar, frame size, screen content, runtime panel, empty screen).
+
+### Verification executed in this session
+- `pnpm with 12.29.0 -r typecheck` — passes for all 3 packages.
+- `pnpm with 12.29.0 test:core` — **nine** suites pass: Project Core, Codegen, Data Studio rules, Data Studio render, Code Studio render, Component Library, Visual Editor render, Preview Runtime, Preview Studio render.
+- `pnpm with 12.29.0 build` — Vite production build succeeds.
+- Browser: rendering recovered intermittently (one screenshot and one `document` click listener fired), but pointer events stopped reaching the page again immediately afterwards, so no new interaction claims are made for Code Studio, the component library or Preview Studio. They are covered by SSR render tests and pure runtime tests instead.
+
+Not executed (stated explicitly): clicking through the three new surfaces in a browser, touch input, the GitHub Actions workflows, and compilation of the generated Android project (no JDK/Android SDK on this host).

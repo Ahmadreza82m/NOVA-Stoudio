@@ -2,7 +2,7 @@
 
 ## Current phase and stage
 
-Phase 9 (Code Generator) is complete for its defined scope: per-page Kotlin emission, data/API/AI provider emission and a Gradle wrapper for generated projects, all regression-tested. Phase 4 (Data & Backend Studio) now has both validated stores **and** a real editor surface (`DataStudio`). Phase 10 build automation (GitHub Actions) is authored, including a JDK 17 + Gradle wrapper Android build that uploads APK/AAB artifacts. The studio shell, project workspace, Visual Design Studio, Logic Studio (graphs, runtime, debugger) and a four-suite verification pipeline are in place.
+Phase 8 (Code Generator Studio UI) now renders the generator's real output with a source viewer, copy and shared ZIP download. Phase 5 (Component Library) lets a designer save an element as a named template and re-insert it, with model validation, limits and tests. Phase 7 (Preview Studio) runs the real logic runtime interactively on device frames with an activity log. Phase 9 (Code Generator) is complete for its defined scope: per-page Kotlin emission, data/API/AI provider emission and a Gradle wrapper for generated projects, all regression-tested. Phase 4 (Data & Backend Studio) now has both validated stores **and** a real editor surface (`DataStudio`). Phase 10 build automation (GitHub Actions) is authored, including a JDK 17 + Gradle wrapper Android build that uploads APK/AAB artifacts. The studio shell, project workspace, Visual Design Studio, Logic Studio (graphs, runtime, debugger) and a four-suite verification pipeline are in place.
 
 The genuinely open work is finishing browser runtime verification (part one is done and recorded in `docs/WORKLOG.md`), executing the CI/Android workflows on a real runner, and compiling a generated Android project.
 
@@ -14,6 +14,9 @@ The genuinely open work is finishing browser runtime verification (part one is d
 | Phase 2 — visual design studio (components, nested composition, pages, undo/redo, autosave, themes, image asset store) | پیاده‌سازی شده / یکپارچه شده / تست و تأیید شده (`pnpm test:core`, `pnpm typecheck`, `pnpm build`; browser-verified: add/edit/undo/redo/save/reload persistence) |
 | Phase 3 — Logic Studio (graphs, nodes/edges, connect flow, zoom, debugger sessions, functions, runtime engine) | پیاده‌سازی شده / یکپارچه شده / تست و تأیید شده (`pnpm test:core`; browser-verified: studio opens with palette/inspector/sandbox — canvas connect and run still unverified) |
 | Phase 4 — Data & Backend Studio: stores (`dataModels`, `apiDefinitions`, `aiProviders`) + editor UI (`DataStudio.tsx`, `dataStudioRules.ts`) | پیاده‌سازی شده / یکپارچه شده / تست و تأیید شده (`scripts/test-project-core.mjs`, `scripts/test-data-studio.mjs`, `scripts/test-data-studio-ui.mjs`; browser-verified: full CRUD, validation panel, IndexedDB persistence) |
+| Phase 8 — Code Generator Studio (`CodeStudio.tsx` + shared `nativeExport.ts` ZIP/copy helpers) | پیاده‌سازی شده / یکپارچه شده / تست و تأیید شده (`scripts/test-code-studio-ui.mjs`; browser interaction still open) |
+| Phase 5 — Component Library: `componentLibrary` model + validation, `lib/componentLibrary.ts` rules, saved-template panel in the Visual editor | پیاده‌سازی شده / یکپارچه شده / تست و تأیید شده (`scripts/test-component-library.mjs`, `scripts/test-visual-editor-ui.mjs`, model tests in `scripts/test-project-core.mjs`; browser interaction still open) |
+| Phase 7 — Preview Studio: `lib/previewRuntime.ts` (pure event runtime) + `PreviewStudio.tsx` (device frames, zoom, activity log) | پیاده‌سازی شده / یکپارچه شده / تست و تأیید شده (`scripts/test-preview-runtime.mjs`, `scripts/test-preview-studio-ui.mjs`; browser interaction still open) |
 | Phase 9 — native Kotlin/Jetpack Compose generator: Gradle files with pinned plugin versions, manifest, shared renderer, per-page screen composables with collision-safe names, data/API/AI Kotlin files, Gradle wrapper | پیاده‌سازی شده / یکپارچه شده / تست و تأیید شده (`scripts/test-nova-codegen.mjs`, generator smoke run) |
 | Phase 9 — Gradle wrapper bundled into CLI output and the studio ZIP download | پیاده‌سازی شده / یکپارچه شده / تست و تأیید شده (generation smoke run; ZIP path typechecks/builds, browser verification open) |
 | Phase 10 — CI workflow (`.github/workflows/ci.yml`) | پیاده‌سازی شده / نوشته شده / بدون اجرا (needs a GitHub Actions runner) |
@@ -27,6 +30,21 @@ The genuinely open work is finishing browser runtime verification (part one is d
 - Optional generator depth: navigation wiring between screen composables, data-store runtime code, image resource emission.
 
 ## Changed files in the latest session
+
+### Code Studio, Component Library, Preview Studio
+- `apps/studio/src/lib/nativeExport.ts` (new) — one ZIP/copy/download implementation shared by the dashboard and Code Studio.
+- `apps/studio/src/CodeStudio.tsx` (new) — generated-project browser: file tree, source viewer with line numbers, copy, ZIP, validation panel.
+- `apps/studio/src/lib/componentLibrary.ts` (new) — pure save/insert rules: deep clone with fresh IDs, counts, depth, 5000-element and 64-level insertion limits, name sanitising.
+- `apps/studio/src/lib/previewRuntime.ts` (new) — pure `runPreviewEvent` (effects, navigation, `screen.open` follow-up, 12-transition cap) and the shared `updateNested`.
+- `apps/studio/src/PreviewStudio.tsx` (new) — interactive runtime preview UI.
+- `apps/studio/src/VisualEditor.tsx` — "My library" save/insert/delete panel, "Code" and "Preview" toolbar buttons (save-then-open), exports `PreviewComponent` with a `previewMode`, uses the shared `updateNested`.
+- `apps/studio/src/App.tsx` — `activeStudio` gains `"code"` and `"preview"` with routes; ZIP generation now calls `nativeExport`.
+- `packages/project-core/src/index.ts` — `NovaLibraryComponent`, `componentLibrary` on `NovaProject`, `validateComponentLibraryStore` (limits, uniqueness, tree depth, asset references).
+- `apps/studio/src/styles.css` — `code-*`, `saved-library-*` and `preview-*` styles incl. dark theme and responsive rules.
+- `package.json` — `test:core` now runs nine suites (added code studio UI, component library, visual editor UI, preview runtime, preview studio UI).
+
+### Earlier in this session
+- `scripts/test-preview-runtime.mjs`, `scripts/test-preview-studio-ui.mjs`, `scripts/test-code-studio-ui.mjs`, `scripts/test-component-library.mjs`, `scripts/test-visual-editor-ui.mjs` (new).
 
 - `apps/studio/src/lib/dataStudioRules.ts` — added honest field helpers found necessary during browser testing: `writeFieldValue` (drops writes to unknown keys so a stale key can never spawn a phantom field), `renameFieldKey` (rejects blank/oversized/colliding names), `addFieldToRecord`.
 - `apps/studio/src/DataStudio.tsx` — uses those helpers; `renameField` decides from rendered state instead of reading deferred `setState` updaters; restored the API/provider mutation functions; back button now labelled "Back to design editor".
@@ -43,8 +61,8 @@ The genuinely open work is finishing browser runtime verification (part one is d
 ## Tests executed and actual results (this session)
 
 - `pnpm with 12.29.0 -r typecheck` — passes for all 3 workspace packages (host pnpm cannot run the pinned `pnpm@9.15.4`, so `pnpm with 12.29.0` is used).
-- `pnpm with 12.29.0 test:core` — four suites pass: "NOVA Project Core checks passed", "NOVA Codegen checks passed", "NOVA Data Studio rules checks passed", "NOVA Data Studio render checks passed".
-- `pnpm with 12.29.0 build` — Vite production build succeeds (1588 modules).
+- `pnpm with 12.29.0 test:core` — nine suites pass: Project Core, Codegen, Data Studio rules, Data Studio render, Code Studio render, Component Library, Visual Editor render, Preview Runtime, Preview Studio render.
+- `pnpm with 12.29.0 build` — Vite production build succeeds.
 - `node scripts/generate-android-project.mjs scripts/sample-nova-project.json <dir>` — 12 project files + 4 Gradle wrapper files.
 - Browser runs against `http://127.0.0.1:4173/` (production build) — see `docs/WORKLOG.md` for the step-by-step results.
 
@@ -57,6 +75,6 @@ The genuinely open work is finishing browser runtime verification (part one is d
 
 ## Exact next steps
 
-1. When the browser renders again, finish runtime verification: logic canvas connect + run, debugger, native ZIP download, image lifecycle.
+1. When the browser renders again, finish runtime verification: logic canvas connect + run, debugger, native ZIP download, image lifecycle, plus the new Code Studio, component library save/insert and Preview Studio interactions.
 2. Push and execute `.github/workflows/ci.yml` and `.github/workflows/android.yml`; record the real APK/AAB results in `docs/WORKLOG.md`.
 3. Optional generator depth (navigation wiring, data-store runtime code) if the build pipeline is confirmed working.

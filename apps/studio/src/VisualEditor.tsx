@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Columns2, Copy, Database, Eye, Image, Info, Layers3, LayoutGrid, Moon, MousePointer2, Plus, Save, Smartphone, Sun, Trash2, Type, RectangleHorizontal, Undo2, Redo2, Workflow } from "lucide-react";
+import { ArrowLeft, ArrowDown, ArrowUp, Bookmark, Check, ChevronDown, ChevronRight, Code2, Columns2, Copy, Database, Eye, Image, Info, Layers3, LayoutGrid, Moon, MousePointer2, Plus, Save, Smartphone, Sun, Trash2, Type, RectangleHorizontal, Undo2, Redo2, Workflow } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { runLogicGraph } from "@nova/project-core";
 import type { NovaComponent, NovaProject } from "@nova/project-core";
 import { assetRepository, projectRepository } from "./lib/projectRepository";
+import { CONTAINER_TYPES, countComponents, createLibraryEntry, instantiateComponent, insertionRejection, libraryRejection } from "./lib/componentLibrary";
+import { updateNested } from "./lib/previewRuntime";
 
-type Props = { project: NovaProject; theme: "light" | "dark"; onToggleTheme: () => void; onBack: () => void; onOpenLogic: () => void; onOpenData: () => void };
+type Props = { project: NovaProject; theme: "light" | "dark"; onToggleTheme: () => void; onBack: () => void; onOpenLogic: () => void; onOpenData: () => void; onOpenCode: () => void; onOpenPreview: () => void };
 type ComponentKind = "text" | "button" | "input" | "card" | "column" | "row" | "spacer" | "image";
 const library: { type: ComponentKind; label: string; icon: typeof Type; hint: string }[] = [
   { type: "text", label: "Text", icon: Type, hint: "A text element" },
@@ -56,9 +58,6 @@ function findNested(items: NovaComponent[], id: string | null): NovaComponent | 
     if (found) return found;
   }
   return null;
-}
-function updateNested(items: NovaComponent[], id: string, change: (item: NovaComponent) => NovaComponent): NovaComponent[] {
-  return items.map(item => item.id === id ? change(item) : item.children ? { ...item, children: updateNested(item.children, id, change) } : item);
 }
 function deleteNested(items: NovaComponent[], id: string): NovaComponent[] {
   return items.filter(item => item.id !== id).map(item => item.children ? { ...item, children: deleteNested(item.children, id) } : item);
@@ -177,7 +176,7 @@ function LayerTree({ items, selectedId, collapsedIds, onSelect, onToggle, onReor
     </div>;
   })}</>;
 }
-function PreviewComponent({ component, selectedId, onSelect, onActivate, onInputChange, onMove, onDragStart, onDragEnd, draggedId, assets, inRow = false }: { component: NovaComponent; selectedId: string | null; onSelect: (id: string) => void; onActivate: (component: NovaComponent) => void; onInputChange: (component: NovaComponent, value: string) => void; onMove: (sourceId: string, targetId: string) => void; onDragStart: (id: string) => void; onDragEnd: () => void; draggedId: string | null; assets: Record<string, string>; inRow?: boolean }) {
+export function PreviewComponent({ component, selectedId, onSelect, onActivate, onInputChange, onMove, onDragStart, onDragEnd, draggedId, assets, inRow = false, previewMode = false }: { component: NovaComponent; selectedId: string | null; onSelect: (id: string) => void; onActivate: (component: NovaComponent) => void; onInputChange: (component: NovaComponent, value: string) => void; onMove: (sourceId: string, targetId: string) => void; onDragStart: (id: string) => void; onDragEnd: () => void; draggedId: string | null; assets: Record<string, string>; inRow?: boolean; previewMode?: boolean }) {
   const p = component.props;
   const [inputValue, setInputValue] = useState(String(p.value ?? ""));
   useEffect(() => setInputValue(String(p.value ?? "")), [p.value]);
@@ -208,15 +207,15 @@ function PreviewComponent({ component, selectedId, onSelect, onActivate, onInput
   const wrapperStyle: CSSProperties = inRow
     ? widthMode === "percent" ? { flex: "0 1 auto", width: `${Number(p.width ?? 100)}%` } : widthMode === "fit" ? { flex: "0 0 auto", width: "fit-content" } : { flex: "1 1 0", minWidth: 0 }
     : { width: widthMode === "percent" ? `${Number(p.width ?? 100)}%` : widthMode === "fit" ? "fit-content" : "100%" };
-  return <div style={wrapperStyle} className={"preview-node-wrap" + (component.id === selectedId ? " node-selected" : "") + (component.id === draggedId ? " is-dragging" : "")} draggable onDragStart={event => { event.stopPropagation(); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", component.id); onDragStart(component.id); }} onDragEnd={onDragEnd} onDragOver={event => { event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = "move"; }} onDrop={event => { event.preventDefault(); event.stopPropagation(); const sourceId = event.dataTransfer.getData("text/plain"); if (sourceId) onMove(sourceId, component.id); onDragEnd(); }}>
-    {component.type === "input" ? <input type={["text","email","number","password","tel","url"].includes(String(p.inputType)) ? String(p.inputType) : "text"} aria-label={typeof p.accessibilityLabel === "string" && p.accessibilityLabel.trim() ? p.accessibilityLabel : String(p.placeholder ?? "Input field")} className={"preview-element input" + (component.id === selectedId ? " is-selected" : "")} style={style} value={inputValue} placeholder={String(p.placeholder ?? "")} onFocus={() => onSelect(component.id)} onChange={event => { const value = event.target.value; setInputValue(value); onSelect(component.id); onInputChange(component, value); }}/> : <button type="button" aria-label={typeof p.accessibilityLabel === "string" && p.accessibilityLabel.trim() ? p.accessibilityLabel : label} className={"preview-element " + component.type + (component.id === selectedId ? " is-selected" : "")} aria-pressed={component.id === selectedId} style={style} onClick={() => { onSelect(component.id); onActivate(component); }}>
+  return <div style={wrapperStyle} className={"preview-node-wrap" + (component.id === selectedId ? " node-selected" : "") + (component.id === draggedId ? " is-dragging" : "")} draggable={!previewMode} onDragStart={previewMode ? undefined : event => { event.stopPropagation(); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", component.id); onDragStart(component.id); }} onDragEnd={previewMode ? undefined : onDragEnd} onDragOver={previewMode ? undefined : event => { event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = "move"; }} onDrop={previewMode ? undefined : event => { event.preventDefault(); event.stopPropagation(); const sourceId = event.dataTransfer.getData("text/plain"); if (sourceId) onMove(sourceId, component.id); onDragEnd(); }}>
+    {component.type === "input" ? <input type={["text","email","number","password","tel","url"].includes(String(p.inputType)) ? String(p.inputType) : "text"} aria-label={typeof p.accessibilityLabel === "string" && p.accessibilityLabel.trim() ? p.accessibilityLabel : String(p.placeholder ?? "Input field")} className={"preview-element input" + (component.id === selectedId ? " is-selected" : "")} style={style} value={inputValue} placeholder={String(p.placeholder ?? "")} onFocus={() => onSelect(component.id)} onChange={event => { const value = event.target.value; setInputValue(value); if (!previewMode) onSelect(component.id); onInputChange(component, value); }}/> : <button type="button" aria-label={typeof p.accessibilityLabel === "string" && p.accessibilityLabel.trim() ? p.accessibilityLabel : label} className={"preview-element " + component.type + (component.id === selectedId ? " is-selected" : "")} aria-pressed={component.id === selectedId} style={style} onClick={() => { if (!previewMode) onSelect(component.id); onActivate(component); }}>
       {component.type === "image" ? (assets[String(p.assetId ?? "")] ? <img className="preview-image-asset" src={assets[String(p.assetId)]} alt={typeof p.accessibilityLabel === "string" ? p.accessibilityLabel : label} style={{ objectFit: p.imageFit === "contain" ? "contain" : p.imageFit === "fill" ? "fill" : "cover" }}/> : <span className="image-placeholder"><Image size={24}/><small>{label}</small></span>) : component.type === "spacer" ? <span className="spacer-hint">Spacer · {String(p.height ?? 24)} px</span> : label}
     </button>}
-    {component.children?.length ? <div className={"nested-preview " + component.type} style={{ gap: typeof p.gap === "number" ? p.gap : 8, alignItems: p.childAlign === "center" ? "center" : p.childAlign === "end" ? "flex-end" : "stretch", justifyContent: p.justify === "center" ? "center" : p.justify === "end" ? "flex-end" : p.justify === "between" ? "space-between" : "flex-start" }}>{component.children.map(child => <PreviewComponent key={child.id} component={child} selectedId={selectedId} onSelect={onSelect} onActivate={onActivate} onInputChange={onInputChange} onMove={onMove} onDragStart={onDragStart} onDragEnd={onDragEnd} draggedId={draggedId} assets={assets} inRow={component.type === "row"}/>)}</div> : null}
-    {isContainer(component) && !component.children?.length ? <div className="nested-empty">Empty container · add elements from properties</div> : null}
+    {component.children?.length ? <div className={"nested-preview " + component.type} style={{ gap: typeof p.gap === "number" ? p.gap : 8, alignItems: p.childAlign === "center" ? "center" : p.childAlign === "end" ? "flex-end" : "stretch", justifyContent: p.justify === "center" ? "center" : p.justify === "end" ? "flex-end" : p.justify === "between" ? "space-between" : "flex-start" }}>{component.children.map(child => <PreviewComponent key={child.id} component={child} selectedId={selectedId} onSelect={onSelect} onActivate={onActivate} onInputChange={onInputChange} onMove={onMove} onDragStart={onDragStart} onDragEnd={onDragEnd} draggedId={draggedId} assets={assets} inRow={component.type === "row"} previewMode={previewMode}/>)}</div> : null}
+    {isContainer(component) && !component.children?.length ? <div className="nested-empty">{previewMode ? "Empty container" : "Empty container · add elements from properties"}</div> : null}
   </div>;
 }
-export default function VisualEditor({ project: initialProject, theme, onToggleTheme, onBack, onOpenLogic, onOpenData }: Props) {
+export default function VisualEditor({ project: initialProject, theme, onToggleTheme, onBack, onOpenLogic, onOpenData, onOpenCode, onOpenPreview }: Props) {
   const [project, setProject] = useState(initialProject);
   const pastRef = useRef<NovaProject[]>([]);
   const futureRef = useRef<NovaProject[]>([]);
@@ -228,6 +227,7 @@ export default function VisualEditor({ project: initialProject, theme, onToggleT
   const [zoom, setZoom] = useState(100);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [collapsedLayerIds, setCollapsedLayerIds] = useState<Set<string>>(new Set());
+  const [libraryName, setLibraryName] = useState("");
   const [assetUrls, setAssetUrls] = useState<Record<string, string>>({});
   const [assetSizes, setAssetSizes] = useState<Record<string, number>>({});
   const [assetBusy, setAssetBusy] = useState(false);
@@ -469,6 +469,36 @@ export default function VisualEditor({ project: initialProject, theme, onToggleT
     updateComponents(current => parentId ? updateNested(current, parentId, parent => ({ ...parent, children: [...(parent.children ?? []), item] })) : [...current, item]);
     setSelectedId(item.id);
   }
+  const savedLibrary = project.componentLibrary ?? [];
+  function saveSelectedToLibrary() {
+    const target = selected;
+    const rejection = libraryRejection(project.componentLibrary, libraryName, target);
+    if (rejection) { setNotice(rejection); return; }
+    const entry = createLibraryEntry(libraryName, target!, uid, new Date().toISOString());
+    updateProject(current => ({ ...current, componentLibrary: [...(current.componentLibrary ?? []), entry], updatedAt: new Date().toISOString() }));
+    setLibraryName("");
+    setSaved(false);
+    setNotice(`Saved “${entry.name}” to the component library.`);
+  }
+  function removeLibraryEntry(entryId: string) {
+    updateProject(current => ({ ...current, componentLibrary: (current.componentLibrary ?? []).filter(item => item.id !== entryId), updatedAt: new Date().toISOString() }));
+    setSaved(false);
+  }
+  function insertLibraryEntry(entryId: string) {
+    const entry = savedLibrary.find(item => item.id === entryId);
+    if (!entry) return;
+    const parent = selected && CONTAINER_TYPES.has(selected.type) ? selected : null;
+    const parentDepth = parent ? getNodeDepth(components, parent.id) : null;
+    if (parent && parentDepth === null) { setNotice("The selected container is no longer on this screen."); return; }
+    const existingCount = projectRef.current.pages.reduce((total, item) => total + countNested(item.components), 0);
+    const rejection = insertionRejection(entry.component, existingCount, parentDepth);
+    if (rejection) { setNotice(rejection); return; }
+    const clone = instantiateComponent(entry.component, uid);
+    updateComponents(current => parent ? updateNested(current, parent.id, node => ({ ...node, children: [...(node.children ?? []), clone] })) : [...current, clone]);
+    setSelectedId(clone.id);
+    setSaved(false);
+    setNotice(`Inserted “${entry.name}”${parent ? " into the selected container" : " on this screen"}.`);
+  }
   function handleDropBefore(sourceId: string, targetId: string) {
     if (sourceId === targetId) return;
     const currentComponents = projectRef.current.pages.find(item => item.id === activePageId)?.components ?? [];
@@ -625,7 +655,7 @@ export default function VisualEditor({ project: initialProject, theme, onToggleT
     <header className="editor-topbar">
       <button className="editor-back" onClick={() => void goBack()} aria-label="Back to projects"><ArrowLeft size={18}/></button>
       <div className="editor-project-title"><span className="editor-brand">NOVA <b>STUDIO</b></span><i/> <strong>{project.name}</strong></div>
-      <div className="editor-actions"><button className="logic-open-button" onClick={async () => { const ok = await save(); if (ok) onOpenLogic(); }}><Workflow size={14}/> Logic</button><button className="logic-open-button" onClick={async () => { const ok = await save(); if (ok) onOpenData(); }}><Database size={14}/> Data</button><button className="history-button theme-toggle" onClick={onToggleTheme} aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} aria-pressed={theme === "dark"} title={theme === "dark" ? "Light theme" : "Dark theme"}>{theme === "dark" ? <Sun size={15}/> : <Moon size={15}/>}</button><button className="history-button" onClick={undo} disabled={pastRef.current.length === 0} aria-label="Undo" title="Undo"><Undo2 size={15}/></button><button className="history-button" onClick={redo} disabled={futureRef.current.length === 0} aria-label="Redo" title="Redo"><Redo2 size={15}/></button><span className={saved ? "save-state" : "save-state unsaved"} role="status" aria-live="polite">{saved ? <Check size={13}/> : <span className="unsaved-dot"/>}{saved ? "Saved" : "Unsaved"}</span><button className="editor-save" onClick={() => void save()} disabled={saving}><Save size={15}/>{saving ? "Saving…" : "Save"}</button></div>
+      <div className="editor-actions"><button className="logic-open-button" onClick={async () => { const ok = await save(); if (ok) onOpenPreview(); }}><Eye size={14}/> Preview</button><button className="logic-open-button" onClick={async () => { const ok = await save(); if (ok) onOpenLogic(); }}><Workflow size={14}/> Logic</button><button className="logic-open-button" onClick={async () => { const ok = await save(); if (ok) onOpenData(); }}><Database size={14}/> Data</button><button className="logic-open-button" onClick={async () => { const ok = await save(); if (ok) onOpenCode(); }}><Code2 size={14}/> Code</button><button className="history-button theme-toggle" onClick={onToggleTheme} aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} aria-pressed={theme === "dark"} title={theme === "dark" ? "Light theme" : "Dark theme"}>{theme === "dark" ? <Sun size={15}/> : <Moon size={15}/>}</button><button className="history-button" onClick={undo} disabled={pastRef.current.length === 0} aria-label="Undo" title="Undo"><Undo2 size={15}/></button><button className="history-button" onClick={redo} disabled={futureRef.current.length === 0} aria-label="Redo" title="Redo"><Redo2 size={15}/></button><span className={saved ? "save-state" : "save-state unsaved"} role="status" aria-live="polite">{saved ? <Check size={13}/> : <span className="unsaved-dot"/>}{saved ? "Saved" : "Unsaved"}</span><button className="editor-save" onClick={() => void save()} disabled={saving}><Save size={15}/>{saving ? "Saving…" : "Save"}</button></div>
     </header>
     <div className="editor-heading"><div><span className="editor-kicker">VISUAL DESIGN STUDIO / {String(project.pages.findIndex(item => item.id === page?.id) + 1).padStart(2, "0")}</span><h1>{page?.name ?? "New page"}</h1><p>Build your screen by adding elements, then select any element to edit its properties.</p></div><div className="device-chip"><Smartphone size={15}/> Phone canvas <span>·</span> Browser preview</div></div>
     <div className="page-strip"><div className="page-strip-label"><span className="editor-kicker">SCREENS</span><b>{project.pages.length} pages</b></div><div className="page-tabs">{project.pages.map((item, index) => <button key={item.id} className={item.id === page?.id ? "page-tab active" : "page-tab"} aria-current={item.id === page?.id ? "page" : undefined} onClick={() => { setActivePageId(item.id); setSelectedId(null); }}><span>{String(index + 1).padStart(2, "0")}</span>{item.name}</button>)}<button className="add-page-button" onClick={addPage}><Plus size={14}/> Add page</button></div><div className="page-actions"><button onClick={renamePage} disabled={!page}>Rename</button><button onClick={removePage} disabled={project.pages.length <= 1}>Delete</button></div></div>
@@ -634,6 +664,19 @@ export default function VisualEditor({ project: initialProject, theme, onToggleT
         <div className="panel-heading"><div><span className="editor-kicker">BUILD</span><h2>Components</h2></div><span className="component-count">{totalElements} added</span></div>
         <div className="component-library">{library.map(item => { const Icon = item.icon; return <button className="library-item" key={item.type} onClick={() => add(item.type)}><span className="library-icon"><Icon size={17}/></span><span><b>{item.label}</b><small>{item.hint}</small></span><Plus size={15} className="library-add"/></button>; })}</div>
         <div className="library-note"><Layers3 size={16}/><span>Elements are stored in your project model and can be edited at any time.</span></div>
+        <div className="saved-library">
+          <div className="layer-panel-heading"><div><span className="editor-kicker">SAVED</span><b>My library</b></div><span>{savedLibrary.length}</span></div>
+          <form className="saved-library-form" onSubmit={event => { event.preventDefault(); saveSelectedToLibrary(); }}>
+            <input aria-label="Library component name" value={libraryName} maxLength={80} placeholder={selected ? "Name this element…" : "Select an element first"} onChange={event => setLibraryName(event.target.value)}/>
+            <button type="submit" disabled={!selected || !libraryName.trim()} title={selected ? "Save the selected element for reuse" : "Select an element on the canvas first"}><Bookmark size={13}/> Save</button>
+          </form>
+          {savedLibrary.length ? <ul className="saved-library-list">{savedLibrary.map(entry => <li key={entry.id}>
+            <button className="saved-library-item" onClick={() => insertLibraryEntry(entry.id)} title={`Insert ${entry.name}`}>
+              <Bookmark size={13}/><span><b>{entry.name}</b><small>{countComponents(entry.component)} {countComponents(entry.component) === 1 ? "element" : "elements"}</small></span><Plus size={14} className="library-add"/>
+            </button>
+            <button className="saved-library-delete" aria-label={`Delete ${entry.name}`} onClick={() => removeLibraryEntry(entry.id)}><Trash2 size={13}/></button>
+          </li>)}</ul> : <p className="layer-empty">No saved components yet. Select an element, name it and save it for reuse.</p>}
+        </div>
         <div className="layer-panel">
           <div className="layer-panel-heading"><div><span className="editor-kicker">HIERARCHY</span><b>Layers</b></div><span>{totalElements}</span></div>
           {components.length ? <div className="layer-tree"><LayerTree items={components} selectedId={selectedId} collapsedIds={collapsedLayerIds} onSelect={selectComponent} onToggle={toggleLayer} onReorder={(id, direction) => { setSelectedId(id); updateComponents(current => moveNested(current, id, direction)); }}/></div> : <div className="layer-empty">Your screen has no layers yet.</div>}

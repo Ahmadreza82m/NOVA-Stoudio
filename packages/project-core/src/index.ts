@@ -14,12 +14,15 @@ export interface NovaProject {
   dataModels?: NovaDataModel[];
   apiDefinitions?: NovaApiDefinition[];
   aiProviders?: NovaAiProvider[];
+  componentLibrary?: NovaLibraryComponent[];
   resources: NovaResource[];
   createdAt: string;
   updatedAt: string;
 }
 export interface NovaPage { id: string; name: string; route: string; components: NovaComponent[]; settings?: { backgroundColor?: string; contentPadding?: number; scrollable?: boolean } }
 export interface NovaComponent { id: string; type: string; props: Record<string, unknown>; children?: NovaComponent[] }
+/** A reusable component template saved in the project's component library. */
+export interface NovaLibraryComponent { id: string; name: string; description?: string; component: NovaComponent; createdAt: string }
 export type LogicNodeKind = "event" | "action" | "condition" | "variable" | "function" | "input" | "output";
 export interface NovaLogicNode {
   id: string;
@@ -123,6 +126,46 @@ const validateAiProvidersStore = (providers: unknown[]): string[] => {
     const label = `AI provider ${index + 1}`;
     if (!isRecord(provider) || !validId(provider.id) || typeof provider.name !== "string" || !provider.name.trim() || provider.name.length > 120 || !["openai", "anthropic", "local"].includes(String(provider.kind)) || typeof provider.model !== "string" || !provider.model.trim() || provider.model.length > 120 || (provider.endpoint !== undefined && (typeof provider.endpoint !== "string" || !provider.endpoint.trim() || provider.endpoint.length > 512))) { errors.push(`${label} is invalid.`); return; }
     if (ids.has(provider.id)) errors.push(`Duplicate AI provider ID: ${provider.id}`); else ids.add(provider.id);
+  });
+  return errors;
+};
+
+const validateComponentLibraryStore = (entries: unknown[], referencedAssetIds: Set<string>): string[] => {
+  const errors: string[] = [];
+  const ids = new Set<string>();
+  const names = new Set<string>();
+  let templateComponents = 0;
+  entries.forEach((entry, index) => {
+    const label = `Library component ${index + 1}`;
+    if (!isRecord(entry) || !validId(entry.id) || typeof entry.name !== "string" || !entry.name.trim() || entry.name.length > 80 || !isRecord(entry.component)) { errors.push(`${label} is invalid.`); return; }
+    if (ids.has(entry.id)) errors.push(`Duplicate library component ID: ${entry.id}`); else ids.add(entry.id);
+    const nameKey = entry.name.trim().toLowerCase();
+    if (names.has(nameKey)) errors.push(`Duplicate library component name: ${entry.name}`); else names.add(nameKey);
+    if (entry.description !== undefined && (typeof entry.description !== "string" || entry.description.length > 300)) errors.push(`${label} description is invalid.`);
+    if (typeof entry.createdAt !== "string" || Number.isNaN(Date.parse(entry.createdAt))) errors.push(`${label} timestamp is invalid.`);
+    // Templates are cloned on insert, so their component IDs are independent of the
+    // live page component IDs — but their structure and asset references must be sound.
+    const walk = (items: unknown[], depth: number) => {
+      if (depth > 64) { errors.push(`${label} nesting exceeds 64 levels.`); return; }
+      items.forEach((component, componentIndex) => {
+        templateComponents += 1;
+        if (templateComponents > 2000) { if (templateComponents === 2001) errors.push("A project cannot store more than 2000 components in its library."); return; }
+        const itemLabel = `${label}, component ${componentIndex + 1}`;
+        if (!isRecord(component)) { errors.push(`${itemLabel} is invalid.`); return; }
+        if (!validId(component.id)) errors.push(`${itemLabel} has no ID.`);
+        if (typeof component.type !== "string" || !component.type.trim()) errors.push(`${itemLabel} needs a component type.`);
+        if (!isRecord(component.props)) errors.push(`${itemLabel} properties must be an object.`);
+        else if (component.props.assetId !== undefined) {
+          if (typeof component.props.assetId !== "string" || !validId(component.props.assetId)) errors.push(`${itemLabel} has an invalid image asset reference.`);
+          else referencedAssetIds.add(component.props.assetId);
+        }
+        if (component.children !== undefined) {
+          if (!Array.isArray(component.children)) errors.push(`${itemLabel} children must be an array.`);
+          else walk(component.children, depth + 1);
+        }
+      });
+    };
+    walk([entry.component], 0);
   });
   return errors;
 };
@@ -262,6 +305,10 @@ export function validateProject(value: unknown): string[] {
   if (value.aiProviders !== undefined) {
     if (!Array.isArray(value.aiProviders) || value.aiProviders.length > 50) errors.push("AI providers must be an array containing no more than 50 providers.");
     else for (const message of validateAiProvidersStore(value.aiProviders)) errors.push(message);
+  }
+  if (value.componentLibrary !== undefined) {
+    if (!Array.isArray(value.componentLibrary) || value.componentLibrary.length > 100) errors.push("Component library must be an array containing no more than 100 saved components.");
+    else for (const message of validateComponentLibraryStore(value.componentLibrary, referencedAssetIds)) errors.push(message);
   }
   if (!Array.isArray(value.pages) || value.pages.length === 0 || value.pages.length > 200) errors.push("A project must contain between 1 and 200 pages.");
   else {

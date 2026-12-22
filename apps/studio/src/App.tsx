@@ -1,19 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowDownToLine, ArrowUpFromLine, Blocks, Check, ChevronRight, Code2, FolderKanban, Layers3, MoreHorizontal, Moon, Plus, Search, Settings2, Sparkles, Sun, Trash2, Workflow, X } from "lucide-react";
 import { createEmptyProject, parseProjectBundle, serializeProjectBundle, type NovaProject, type NovaComponent } from "@nova/project-core";
-import { generateAndroidProject } from "@nova/nova-codegen";
-import JSZip from "jszip";
 import { assetRepository, projectRepository } from "./lib/projectRepository";
+import { buildNativeProjectZip, downloadBlob, nativeZipFileName } from "./lib/nativeExport";
 import VisualEditor from "./VisualEditor";
 import LogicStudio from "./LogicStudio";
 import DataStudio from "./DataStudio";
+import CodeStudio from "./CodeStudio";
+import PreviewStudio from "./PreviewStudio";
 
 type Notice = { kind: "success" | "error"; text: string };
 function App() {
   const [theme, setTheme] = useState<"light" | "dark">(() => { try { return localStorage.getItem("nova-theme") === "dark" ? "dark" : "light"; } catch { return "light"; } });
   const [projects, setProjects] = useState<NovaProject[]>([]);
   const [activeProject, setActiveProject] = useState<NovaProject | null>(null);
-  const [activeStudio, setActiveStudio] = useState<"design" | "logic" | "data">("design");
+  const [activeStudio, setActiveStudio] = useState<"design" | "logic" | "data" | "code" | "preview">("design");
   const [ready, setReady] = useState(false);
   const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
@@ -180,31 +181,8 @@ function App() {
   }
   async function generateNativeProject(project: NovaProject) {
     try {
-      const files = generateAndroidProject(project);
-      const zip = new JSZip();
-      for (const file of files) zip.file(file.path, file.content);
-      // Bundle the Gradle wrapper so the downloaded project builds with ./gradlew.
-      const wrapperFiles = [
-        ["gradle-wrapper/gradlew", "gradlew"],
-        ["gradle-wrapper/gradlew.bat", "gradlew.bat"],
-        ["gradle-wrapper/gradle/wrapper/gradle-wrapper.properties", "gradle/wrapper/gradle-wrapper.properties"],
-        ["gradle-wrapper/gradle/wrapper/gradle-wrapper.jar", "gradle/wrapper/gradle-wrapper.jar"]
-      ] as const;
-      const wrapperEntries = await Promise.all(wrapperFiles.map(async ([assetPath, zipPath]) => {
-        const response = await fetch(`${import.meta.env.BASE_URL}${assetPath}`);
-        if (!response.ok) throw new Error(`Gradle wrapper asset missing (${assetPath}).`);
-        return [zipPath, await response.arrayBuffer()] as const;
-      }));
-      for (const [zipPath, data] of wrapperEntries) {
-        zip.file(zipPath, data, { unixPermissions: zipPath === "gradlew" ? 0o755 : 0o644 });
-      }
-      const blob = await zip.generateAsync({ type: "blob" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${project.name.toLowerCase().replace(/[^a-z0-9]+/g,"-") || "nova-project"}-android.zip`;
-      document.body.appendChild(a); a.click(); a.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+      const { blob, files } = await buildNativeProjectZip(project, import.meta.env.BASE_URL);
+      downloadBlob(blob, nativeZipFileName(project));
       setMenuId(null);
       setNotice({kind:"success",text:`Native Android project generated (${files.length} files).`});
     } catch (e) { setNotice({kind:"error",text:e instanceof Error ? e.message : "Native project generation failed."}); }
@@ -254,8 +232,10 @@ function App() {
   }
   const visible = projects.filter(p => p.name.toLowerCase().includes(query.toLowerCase()));
   if (activeProject && activeStudio === "data") return <DataStudio key={activeProject.id} project={activeProject} theme={theme} onToggleTheme={() => setTheme(value => value === "dark" ? "light" : "dark")} onBack={() => { void projectRepository.get(activeProject.id).then(latest => { if (latest) setActiveProject(latest); setActiveStudio("design"); }).catch(() => setActiveStudio("design")); }} />;
+  if (activeProject && activeStudio === "preview") return <PreviewStudio key={activeProject.id} project={activeProject} theme={theme} onToggleTheme={() => setTheme(value => value === "dark" ? "light" : "dark")} onBack={() => { void projectRepository.get(activeProject.id).then(latest => { if (latest) setActiveProject(latest); setActiveStudio("design"); }).catch(() => setActiveStudio("design")); }} />;
+  if (activeProject && activeStudio === "code") return <CodeStudio key={activeProject.id} project={activeProject} theme={theme} onToggleTheme={() => setTheme(value => value === "dark" ? "light" : "dark")} onBack={() => { void projectRepository.get(activeProject.id).then(latest => { if (latest) setActiveProject(latest); setActiveStudio("design"); }).catch(() => setActiveStudio("design")); }} />;
   if (activeProject && activeStudio === "logic") return <LogicStudio key={activeProject.id} project={activeProject} theme={theme} onToggleTheme={() => setTheme(value => value === "dark" ? "light" : "dark")} onBack={() => { void projectRepository.get(activeProject.id).then(latest => { if (latest) setActiveProject(latest); setActiveStudio("design"); }).catch(() => setActiveStudio("design")); }} />;
-  if (activeProject) return <VisualEditor key={activeProject.updatedAt} project={activeProject} theme={theme} onToggleTheme={() => setTheme(value => value === "dark" ? "light" : "dark")} onOpenLogic={() => setActiveStudio("logic")} onOpenData={() => setActiveStudio("data")} onBack={() => { setActiveProject(null); setActiveStudio("design"); void refresh(); }} />;
+  if (activeProject) return <VisualEditor key={activeProject.updatedAt} project={activeProject} theme={theme} onToggleTheme={() => setTheme(value => value === "dark" ? "light" : "dark")} onOpenLogic={() => setActiveStudio("logic")} onOpenData={() => setActiveStudio("data")} onOpenCode={() => setActiveStudio("code")} onOpenPreview={() => setActiveStudio("preview")} onBack={() => { setActiveProject(null); setActiveStudio("design"); void refresh(); }} />;
   return <main className="shell">
     <aside className="rail"><div className="brand-mark">N</div><button className="rail-button active" aria-label="Projects"><FolderKanban size={19}/></button><button className="rail-button" aria-label="Design studio — open a project first" title="Design studio — open a project first" disabled><Layers3 size={19}/></button><button className="rail-button" aria-label="Logic studio — open a project first" title="Logic studio — open a project first" disabled><Workflow size={19}/></button><button className="rail-button" aria-label="Code generation — use Generate native project on a project card" title="Code generation — use Generate native project on a project card" disabled><Code2 size={19}/></button><div className="rail-spacer"/><button className="rail-button" aria-label="Settings — not available yet" title="Settings — not available yet" disabled><Settings2 size={19}/></button><div className="avatar">AR</div></aside>
     <section className="workspace">

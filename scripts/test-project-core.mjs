@@ -605,3 +605,54 @@ assert.ok(core.validateProject(blankModel).some(message => message.includes("Dat
 const blankProviderModel = structuredClone(project);
 blankProviderModel.aiProviders = [{ id: "ai-blank", name: "Local", kind: "local", model: "  " }];
 assert.ok(core.validateProject(blankProviderModel).some(message => message.includes("AI provider 1 is invalid")), "blank AI model names should be rejected");
+
+// Component library (saved reusable component templates)
+const libraryProject = structuredClone(project);
+libraryProject.componentLibrary = [{
+  id: "lib-1", name: "Hero header", description: "Reusable hero block", createdAt: "2026-12-22T00:00:00.000Z",
+  component: { id: "tpl-1", type: "column", props: { gap: 8 }, children: [
+    { id: "tpl-2", type: "text", props: { text: "Hello" } },
+    { id: "tpl-3", type: "button", props: { text: "Go" } }
+  ] }
+}];
+assert.deepEqual(core.validateProject(libraryProject), [], "a valid component library should pass validation");
+
+const libraryRoundTrip = core.parseProjectFile(core.serializeProject(libraryProject));
+assert.equal(libraryRoundTrip.componentLibrary?.length, 1, "library entries should survive project export/import");
+assert.equal(libraryRoundTrip.componentLibrary?.[0].component.children?.length, 2, "nested template children should survive export/import");
+assert.equal(libraryRoundTrip.componentLibrary?.[0].component.children?.[0].props.text, "Hello", "template props should survive export/import");
+
+const tooManyLibraryEntries = structuredClone(project);
+tooManyLibraryEntries.componentLibrary = Array.from({ length: 101 }, (_, index) => ({
+  id: `lib-${index}`, name: `Template ${index}`, createdAt: "2026-12-22T00:00:00.000Z",
+  component: { id: `tpl-${index}`, type: "text", props: {} }
+}));
+assert.ok(core.validateProject(tooManyLibraryEntries).some(message => message.includes("no more than 100 saved components")), "more than 100 library entries should be rejected");
+
+const duplicateLibraryId = structuredClone(libraryProject);
+duplicateLibraryId.componentLibrary.push({ ...structuredClone(libraryProject.componentLibrary[0]) });
+assert.ok(core.validateProject(duplicateLibraryId).some(message => message.includes("Duplicate library component ID")), "duplicate library IDs should be rejected");
+
+const duplicateLibraryName = structuredClone(libraryProject);
+duplicateLibraryName.componentLibrary.push({ id: "lib-2", name: "  HERO HEADER  ", createdAt: "2026-12-22T00:00:00.000Z", component: { id: "tpl-9", type: "text", props: {} } });
+assert.ok(core.validateProject(duplicateLibraryName).some(message => message.includes("Duplicate library component name")), "library names should be unique ignoring case and spacing");
+
+const blankLibraryName = structuredClone(project);
+blankLibraryName.componentLibrary = [{ id: "lib-blank", name: "   ", createdAt: "2026-12-22T00:00:00.000Z", component: { id: "tpl", type: "text", props: {} } }];
+assert.ok(core.validateProject(blankLibraryName).some(message => message.includes("Library component 1 is invalid")), "blank library names should be rejected");
+
+const badLibraryTree = structuredClone(project);
+badLibraryTree.componentLibrary = [{ id: "lib-bad", name: "Broken", createdAt: "2026-12-22T00:00:00.000Z", component: { id: "tpl", type: "text", props: {}, children: [{ id: "child", type: "", props: {} }] } }];
+assert.ok(core.validateProject(badLibraryTree).some(message => message.includes("needs a component type")), "a template with an invalid child should be rejected");
+
+const libraryMissingAsset = structuredClone(project);
+libraryMissingAsset.componentLibrary = [{ id: "lib-asset", name: "Photo card", createdAt: "2026-12-22T00:00:00.000Z", component: { id: "tpl", type: "image", props: { assetId: "missing-asset" } } }];
+assert.ok(core.validateProject(libraryMissingAsset).some(message => message.includes("missing image asset")), "templates referencing a deleted asset should be rejected");
+
+const libraryNoTimestamp = structuredClone(project);
+libraryNoTimestamp.componentLibrary = [{ id: "lib-time", name: "No timestamp", component: { id: "tpl", type: "text", props: {} } }];
+assert.ok(core.validateProject(libraryNoTimestamp).some(message => message.includes("Library component 1 timestamp is invalid")), "library entries need a creation timestamp");
+
+const noLibraryProject = structuredClone(project);
+delete noLibraryProject.componentLibrary;
+assert.deepEqual(core.validateProject(noLibraryProject), [], "projects without a component library should remain valid");
