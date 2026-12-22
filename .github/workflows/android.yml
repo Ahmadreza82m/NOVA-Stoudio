@@ -38,7 +38,11 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: android-actions/setup-android@v3
+      # GitHub-hosted runners already ship the Android SDK (ANDROID_HOME) with
+      # licenses accepted; android-actions/setup-android@v3 fails on them because
+      # it runs `sdkmanager tools`, a package modern cmdline-tools no longer ship.
+      - name: Show Android SDK
+        run: echo "ANDROID_HOME=$ANDROID_HOME" && ls "$ANDROID_HOME/platforms" 2>/dev/null || true
       - uses: gradle/actions/setup-gradle@v4
       - name: Build ${{ github.event.inputs.task || 'assembleRelease' }}
         working-directory: nova-android
