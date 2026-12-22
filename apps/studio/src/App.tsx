@@ -8,13 +8,14 @@ import LogicStudio from "./LogicStudio";
 import DataStudio from "./DataStudio";
 import CodeStudio from "./CodeStudio";
 import PreviewStudio from "./PreviewStudio";
+import AISTudio from "./AISTudio";
 
 type Notice = { kind: "success" | "error"; text: string };
 function App() {
   const [theme, setTheme] = useState<"light" | "dark">(() => { try { return localStorage.getItem("nova-theme") === "dark" ? "dark" : "light"; } catch { return "light"; } });
   const [projects, setProjects] = useState<NovaProject[]>([]);
   const [activeProject, setActiveProject] = useState<NovaProject | null>(null);
-  const [activeStudio, setActiveStudio] = useState<"design" | "logic" | "data" | "code" | "preview">("design");
+  const [activeStudio, setActiveStudio] = useState<"design" | "logic" | "data" | "code" | "preview" | "ai">("design");
   const [ready, setReady] = useState(false);
   const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
@@ -232,10 +233,11 @@ function App() {
   }
   const visible = projects.filter(p => p.name.toLowerCase().includes(query.toLowerCase()));
   if (activeProject && activeStudio === "data") return <DataStudio key={activeProject.id} project={activeProject} theme={theme} onToggleTheme={() => setTheme(value => value === "dark" ? "light" : "dark")} onBack={() => { void projectRepository.get(activeProject.id).then(latest => { if (latest) setActiveProject(latest); setActiveStudio("design"); }).catch(() => setActiveStudio("design")); }} />;
+  if (activeProject && activeStudio === "ai") return <AISTudio key={activeProject.id} project={activeProject} theme={theme} onToggleTheme={() => setTheme(value => value === "dark" ? "light" : "dark")} onBack={() => { void projectRepository.get(activeProject.id).then(latest => { if (latest) setActiveProject(latest); setActiveStudio("design"); }).catch(() => setActiveStudio("design")); }} />;
   if (activeProject && activeStudio === "preview") return <PreviewStudio key={activeProject.id} project={activeProject} theme={theme} onToggleTheme={() => setTheme(value => value === "dark" ? "light" : "dark")} onBack={() => { void projectRepository.get(activeProject.id).then(latest => { if (latest) setActiveProject(latest); setActiveStudio("design"); }).catch(() => setActiveStudio("design")); }} />;
   if (activeProject && activeStudio === "code") return <CodeStudio key={activeProject.id} project={activeProject} theme={theme} onToggleTheme={() => setTheme(value => value === "dark" ? "light" : "dark")} onBack={() => { void projectRepository.get(activeProject.id).then(latest => { if (latest) setActiveProject(latest); setActiveStudio("design"); }).catch(() => setActiveStudio("design")); }} />;
   if (activeProject && activeStudio === "logic") return <LogicStudio key={activeProject.id} project={activeProject} theme={theme} onToggleTheme={() => setTheme(value => value === "dark" ? "light" : "dark")} onBack={() => { void projectRepository.get(activeProject.id).then(latest => { if (latest) setActiveProject(latest); setActiveStudio("design"); }).catch(() => setActiveStudio("design")); }} />;
-  if (activeProject) return <VisualEditor key={activeProject.updatedAt} project={activeProject} theme={theme} onToggleTheme={() => setTheme(value => value === "dark" ? "light" : "dark")} onOpenLogic={() => setActiveStudio("logic")} onOpenData={() => setActiveStudio("data")} onOpenCode={() => setActiveStudio("code")} onOpenPreview={() => setActiveStudio("preview")} onBack={() => { setActiveProject(null); setActiveStudio("design"); void refresh(); }} />;
+  if (activeProject) return <VisualEditor key={activeProject.updatedAt} project={activeProject} theme={theme} onToggleTheme={() => setTheme(value => value === "dark" ? "light" : "dark")} onOpenLogic={() => setActiveStudio("logic")} onOpenData={() => setActiveStudio("data")} onOpenCode={() => setActiveStudio("code")} onOpenPreview={() => setActiveStudio("preview")} onOpenAI={() => setActiveStudio("ai")} onBack={() => { setActiveProject(null); setActiveStudio("design"); void refresh(); }} />;
   return <main className="shell">
     <aside className="rail"><div className="brand-mark">N</div><button className="rail-button active" aria-label="Projects"><FolderKanban size={19}/></button><button className="rail-button" aria-label="Design studio — open a project first" title="Design studio — open a project first" disabled><Layers3 size={19}/></button><button className="rail-button" aria-label="Logic studio — open a project first" title="Logic studio — open a project first" disabled><Workflow size={19}/></button><button className="rail-button" aria-label="Code generation — use Generate native project on a project card" title="Code generation — use Generate native project on a project card" disabled><Code2 size={19}/></button><div className="rail-spacer"/><button className="rail-button" aria-label="Settings — not available yet" title="Settings — not available yet" disabled><Settings2 size={19}/></button><div className="avatar">AR</div></aside>
     <section className="workspace">

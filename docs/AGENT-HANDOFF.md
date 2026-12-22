@@ -2,7 +2,7 @@
 
 ## Current phase and stage
 
-Phase 8 (Code Generator Studio UI) now renders the generator's real output with a source viewer, copy and shared ZIP download. Phase 5 (Component Library) lets a designer save an element as a named template and re-insert it, with model validation, limits and tests. Phase 7 (Preview Studio) runs the real logic runtime interactively on device frames with an activity log. Phase 9 (Code Generator) is complete for its defined scope: per-page Kotlin emission, data/API/AI provider emission and a Gradle wrapper for generated projects, all regression-tested. Phase 4 (Data & Backend Studio) now has both validated stores **and** a real editor surface (`DataStudio`). Phase 10 build automation (GitHub Actions) is authored, including a JDK 17 + Gradle wrapper Android build that uploads APK/AAB artifacts. The studio shell, project workspace, Visual Design Studio, Logic Studio (graphs, runtime, debugger) and a four-suite verification pipeline are in place.
+Phase 6 (AI Studio) sends a designer's request to a provider from the `aiProviders` store, parses the model's component JSON with budgets and honest failure messages, and inserts the result into a screen — verified end to end in the browser against a local mock OpenAI-compatible endpoint. Phase 8 (Code Generator Studio UI) now renders the generator's real output with a source viewer, copy and shared ZIP download. Phase 5 (Component Library) lets a designer save an element as a named template and re-insert it, with model validation, limits and tests. Phase 7 (Preview Studio) runs the real logic runtime interactively on device frames with an activity log. Phase 9 (Code Generator) is complete for its defined scope: per-page Kotlin emission, data/API/AI provider emission and a Gradle wrapper for generated projects, all regression-tested. Phase 4 (Data & Backend Studio) now has both validated stores **and** a real editor surface (`DataStudio`). Phase 10 build automation (GitHub Actions) is authored, including a JDK 17 + Gradle wrapper Android build that uploads APK/AAB artifacts. The studio shell, project workspace, Visual Design Studio, Logic Studio (graphs, runtime, debugger) and a four-suite verification pipeline are in place.
 
 The genuinely open work is finishing browser runtime verification (part one is done and recorded in `docs/WORKLOG.md`), executing the CI/Android workflows on a real runner, and compiling a generated Android project.
 
@@ -17,6 +17,7 @@ The genuinely open work is finishing browser runtime verification (part one is d
 | Phase 8 — Code Generator Studio (`CodeStudio.tsx` + shared `nativeExport.ts` ZIP/copy helpers) | پیاده‌سازی شده / یکپارچه شده / تست و تأیید شده (`scripts/test-code-studio-ui.mjs`; browser-verified: file tree, counts, file selection, search, ZIP generation) |
 | Phase 5 — Component Library: `componentLibrary` model + validation, `lib/componentLibrary.ts` rules, saved-template panel in the Visual editor | پیاده‌سازی شده / یکپارچه شده / تست و تأیید شده (`scripts/test-component-library.mjs`, `scripts/test-visual-editor-ui.mjs`, model tests in `scripts/test-project-core.mjs`; browser-verified: save, insert, duplicate-name rejection, reload persistence) |
 | Phase 7 — Preview Studio: `lib/previewRuntime.ts` (pure event runtime) + `PreviewStudio.tsx` (device frames, zoom, activity log) | پیاده‌سازی شده / یکپارچه شده / تست و تأیید شده (`scripts/test-preview-runtime.mjs`, `scripts/test-preview-studio-ui.mjs`; browser-verified: open, device/orientation switching, runtime tap + activity log, reset) |
+| Phase 6 — AI Studio: `lib/aiStudio.ts` (request shapes, pre-fetch rejection, JSON extraction, generation budgets, failure copy) + `AISTudio.tsx` (provider/key/prompt/generate/insert) | پیاده‌سازی شده / یکپارچه شده / تست و تأیید شده (`scripts/test-ai-studio.mjs`, `scripts/test-ai-studio-ui.mjs`; browser-verified: blocked states, real fetch, mock-endpoint generation, insert, save, reload persistence) |
 | Phase 9 — native Kotlin/Jetpack Compose generator: Gradle files with pinned plugin versions, manifest, shared renderer, per-page screen composables with collision-safe names, data/API/AI Kotlin files, Gradle wrapper | پیاده‌سازی شده / یکپارچه شده / تست و تأیید شده (`scripts/test-nova-codegen.mjs`, generator smoke run) |
 | Phase 9 — Gradle wrapper bundled into CLI output and the studio ZIP download | پیاده‌سازی شده / یکپارچه شده / تست و تأیید شده (generation smoke run; ZIP path typechecks/builds, browser verification open) |
 | Phase 10 — CI workflow (`.github/workflows/ci.yml`) | پیاده‌سازی شده / نوشته شده / بدون اجرا (needs a GitHub Actions runner) |
@@ -30,6 +31,14 @@ The genuinely open work is finishing browser runtime verification (part one is d
 - Optional generator depth: navigation wiring between screen composables, data-store runtime code, image resource emission.
 
 ## Changed files in the latest session
+
+### AI Studio (phase 6)
+- `apps/studio/src/lib/aiStudio.ts` (new) — provider request planning, pre-fetch rejection, JSON extraction/normalisation, reply parsing, honest failure descriptions, insert budget.
+- `apps/studio/src/AISTudio.tsx` (new) — provider picker, session-only key, prompt, generate, result tree, insert, activity log, save/back.
+- `apps/studio/src/App.tsx`, `apps/studio/src/VisualEditor.tsx` — `"ai"` route and the **AI** toolbar button (save-then-open).
+- `apps/studio/src/styles.css` — `ai-*` styles incl. dark theme and responsive rules.
+- `scripts/test-ai-studio.mjs`, `scripts/test-ai-studio-ui.mjs` (new), `scripts/mock-ai-endpoint.py` (new, local mock OpenAI-compatible server used for browser verification).
+- `package.json` — `test:core` now runs eleven suites.
 
 ### Code Studio, Component Library, Preview Studio
 - `apps/studio/src/lib/nativeExport.ts` (new) — one ZIP/copy/download implementation shared by the dashboard and Code Studio.
@@ -61,7 +70,7 @@ The genuinely open work is finishing browser runtime verification (part one is d
 ## Tests executed and actual results (this session)
 
 - `pnpm with 12.29.0 -r typecheck` — passes for all 3 workspace packages (host pnpm cannot run the pinned `pnpm@9.15.4`, so `pnpm with 12.29.0` is used).
-- `pnpm with 12.29.0 test:core` — nine suites pass: Project Core, Codegen, Data Studio rules, Data Studio render, Code Studio render, Component Library, Visual Editor render, Preview Runtime, Preview Studio render.
+- `pnpm with 12.29.0 test:core` — eleven suites pass: Project Core, Codegen, Data Studio rules, Data Studio render, Code Studio render, Component Library, Visual Editor render, Preview Runtime, Preview Studio render, AI Studio, AI Studio render.
 - `pnpm with 12.29.0 build` — Vite production build succeeds.
 - `node scripts/generate-android-project.mjs scripts/sample-nova-project.json <dir>` — 12 project files + 4 Gradle wrapper files.
 - Browser runs against `http://127.0.0.1:4173/` (production build) — see `docs/WORKLOG.md` for the step-by-step results.
@@ -75,6 +84,6 @@ The genuinely open work is finishing browser runtime verification (part one is d
 
 ## Exact next steps
 
-1. When the browser renders again, finish runtime verification: logic canvas connect + run, debugger, native ZIP download, image lifecycle, plus the new Code Studio, component library save/insert and Preview Studio interactions.
+1. Finish the pointer-driven runtime verification that scripted clicks cannot cover: logic canvas connect + run, debugger, image lifecycle, touch gestures, interrupted-save recovery (Code Studio, component library, Preview Studio and AI Studio are already verified — see `docs/WORKLOG.md`).
 2. Push and execute `.github/workflows/ci.yml` and `.github/workflows/android.yml`; record the real APK/AAB results in `docs/WORKLOG.md`.
 3. Optional generator depth (navigation wiring, data-store runtime code) if the build pipeline is confirmed working.

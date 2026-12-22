@@ -567,3 +567,59 @@ button:focus-visible,[role="button"]:focus-visible,input:focus-visible,textarea:
 :root[data-theme="dark"] .preview-log-message{background:#1d3328;border-color:#2f5a44;color:#7fd0a0}
 :root[data-theme="dark"] .preview-log-warning{background:#3b2f1d;border-color:#5a452a;color:#e0b071}
 :root[data-theme="dark"] .preview-stage-scroll{background-color:#171d29;background-image:radial-gradient(#2b3446 .7px,transparent .7px)}
+
+/* AI Studio */
+.ai-studio{min-height:100vh;background:var(--workspace,#f2f4f9);display:flex;flex-direction:column}
+.ai-toolbar{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding:16px clamp(14px,3vw,30px) 14px;background:var(--panel,#fff);border-bottom:1px solid var(--line,#e5e8ef)}
+.ai-toolbar b{font:700 15px Manrope;color:var(--text,#27324a)}
+.ai-toolbar-note{margin-left:auto;font-size:10px;color:var(--muted,#8991a2)}
+.ai-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 260px;gap:14px;padding:16px clamp(14px,3vw,30px) 30px;align-items:start}
+.ai-panel{background:var(--panel,#fff);border:1px solid var(--line,#e5e8ef);border-radius:16px;padding:18px 16px;min-width:0;box-shadow:0 4px 18px #252d3b06}
+.ai-panel h3{font-size:14px;margin:0 0 14px;color:var(--text,#27324a)}
+.ai-field{display:block;font-size:10px;color:var(--muted,#6f7890);font-weight:650;margin:0 0 12px}
+.ai-field select,.ai-field input,.ai-field textarea{display:block;width:100%;box-sizing:border-box;margin-top:6px;border:1px solid var(--line,#e1e5ed);border-radius:9px;padding:9px 10px;background:var(--surface,#fafbfe);color:var(--text,#29344b);font-size:11px;font-weight:400}
+.ai-field textarea{resize:vertical;line-height:1.6;min-height:110px}
+.ai-field select:focus,.ai-field input:focus,.ai-field textarea:focus{outline:none;border-color:#8795df;box-shadow:0 0 0 3px #8795df18}
+.ai-field-note{font-size:9.5px;line-height:1.6;color:var(--muted,#8991a2);margin:-4px 0 14px;overflow-wrap:anywhere}
+.ai-quick{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 14px}
+.ai-quick button{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line,#e1e5ed);background:var(--surface,#f7f8fc);color:var(--muted,#6f7890);border-radius:20px;padding:6px 10px;font-size:9.5px;cursor:pointer}
+.ai-quick button:hover{border-color:#8494df;color:#4055ae;background:#eef1ff}
+.ai-generate{display:inline-flex;align-items:center;justify-content:center;gap:7px;width:100%;border:1px solid #8494df;background:#4055ae;color:#fff;border-radius:10px;padding:11px 14px;font:700 11px 'DM Sans';cursor:pointer}
+.ai-generate:disabled{opacity:.55;cursor:not-allowed}
+.ai-generate:hover:not(:disabled){background:#35448f}
+.ai-spin{animation:ai-spin 1s linear infinite}
+@keyframes ai-spin{to{transform:rotate(360deg)}}
+.ai-rejection{font-size:10px;color:#a56a2c;background:#fff5e8;border:1px solid #f0ddc4;border-radius:9px;padding:9px 11px;margin:10px 0 0;line-height:1.5}
+.ai-empty{display:grid;justify-items:center;gap:8px;text-align:center;padding:26px 12px;color:var(--muted,#8991a2)}
+.ai-empty svg{color:#8795df}
+.ai-empty b{font-size:12px;color:var(--text,#34405b)}
+.ai-empty p{font-size:10px;line-height:1.7;margin:0;max-width:280px}
+.ai-error{display:flex;align-items:flex-start;gap:8px;padding:11px 13px;border-radius:10px;background:#fdecec;border:1px solid #f0c9cb;color:#a2474d;font-size:10.5px;line-height:1.55;margin-bottom:12px}
+.ai-error svg{flex:none;margin-top:1px}
+.ai-summary{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.ai-summary span{border:1px solid var(--line,#e5e8ef);background:var(--surface,#f8f9fc);border-radius:9px;padding:8px 11px;font-size:9.5px;color:var(--muted,#6f7890)}
+.ai-summary b{display:block;font-size:14px;color:var(--text,#29344b);font-family:Manrope}
+.ai-warnings{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:6px}
+.ai-warnings li{display:flex;align-items:flex-start;gap:6px;font-size:10px;line-height:1.5;color:#a56a2c;background:#fff8ee;border:1px solid #f0ddc4;border-radius:8px;padding:8px 10px}
+.ai-warnings svg{flex:none;margin-top:1px}
+.ai-tree{list-style:none;margin:0 0 14px;padding:0;max-height:280px;overflow:auto;border:1px solid var(--line,#e5e8ef);border-radius:10px;background:var(--surface,#fbfcfe)}
+.ai-tree li{padding:7px 10px;border-bottom:1px solid var(--line,#eef0f5);font-size:10.5px;color:var(--text,#34405b)}
+.ai-tree li:last-child{border-bottom:0}
+.ai-tree ul{list-style:none;margin:0;padding:0}
+.ai-tree code{font:10px ui-monospace,monospace;background:#eef1ff;color:#4055ae;border-radius:6px;padding:2px 6px;margin-right:7px}
+.ai-tree span{color:var(--muted,#8991a2);overflow-wrap:anywhere}
+.ai-actions{display:grid;gap:8px}
+.ai-hint{font-size:10px;line-height:1.6;color:var(--muted,#8991a2);margin:0}
+.ai-log ul{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:340px;overflow:auto}
+.ai-log li{display:flex;align-items:flex-start;gap:6px;font-size:10px;line-height:1.5;color:var(--muted,#6f7890);background:var(--surface,#f8f9fc);border:1px solid var(--line,#e5e8ef);border-radius:8px;padding:8px 9px;overflow-wrap:anywhere}
+.ai-log li svg{flex:none;margin-top:1px}
+@media(max-width:1100px){.ai-layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ai-log{grid-column:1/-1}}
+@media(max-width:760px){.ai-layout{grid-template-columns:minmax(0,1fr)}.ai-toolbar-note{margin-left:0;width:100%}}
+:root[data-theme="dark"] .ai-toolbar,:root[data-theme="dark"] .ai-panel{background:#202634;border-color:#343d50;box-shadow:none}
+:root[data-theme="dark"] .ai-field select,:root[data-theme="dark"] .ai-field input,:root[data-theme="dark"] .ai-field textarea{background:#293244;border-color:#3a455b;color:#e3e8f3}
+:root[data-theme="dark"] .ai-quick button{background:#293244;border-color:#3a455b;color:#aeb8cd}
+:root[data-theme="dark"] .ai-summary span,:root[data-theme="dark"] .ai-tree{background:#293244;border-color:#3a455b;color:#e3e8f3}
+:root[data-theme="dark"] .ai-tree li{border-color:#333d52}
+:root[data-theme="dark"] .ai-warnings li{background:#3b2f1d;border-color:#5a452a;color:#e0b071}
+:root[data-theme="dark"] .ai-error{background:#3b2326;border-color:#5c3438;color:#f0a3a8}
+:root[data-theme="dark"] .ai-log li{background:#293244;border-color:#3a455b}

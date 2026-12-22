@@ -7,7 +7,7 @@
     "dev": "pnpm --filter @nova/studio dev",
     "build": "pnpm --filter @nova/studio build",
     "typecheck": "pnpm -r typecheck",
-    "test:core": "node scripts/test-project-core.mjs && node scripts/test-nova-codegen.mjs && node scripts/test-data-studio.mjs && node scripts/test-data-studio-ui.mjs && node scripts/test-code-studio-ui.mjs && node scripts/test-component-library.mjs && node scripts/test-visual-editor-ui.mjs && node scripts/test-preview-runtime.mjs && node scripts/test-preview-studio-ui.mjs"
+    "test:core": "node scripts/test-project-core.mjs && node scripts/test-nova-codegen.mjs && node scripts/test-data-studio.mjs && node scripts/test-data-studio-ui.mjs && node scripts/test-code-studio-ui.mjs && node scripts/test-component-library.mjs && node scripts/test-visual-editor-ui.mjs && node scripts/test-preview-runtime.mjs && node scripts/test-preview-studio-ui.mjs && node scripts/test-ai-studio.mjs && node scripts/test-ai-studio-ui.mjs"
   },
   "devDependencies": {
     "typescript": "^5.7.3"

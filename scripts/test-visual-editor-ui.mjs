@@ -30,7 +30,7 @@ try {
 
   const noop = () => {};
   const render = project => renderToString(React.createElement(VisualEditor, {
-    project, theme: "light", onToggleTheme: noop, onBack: noop, onOpenLogic: noop, onOpenData: noop, onOpenCode: noop, onOpenPreview: noop
+    project, theme: "light", onToggleTheme: noop, onBack: noop, onOpenLogic: noop, onOpenData: noop, onOpenCode: noop, onOpenPreview: noop, onOpenAI: noop
   })).replace(/<!--[^>]*-->/g, "");
 
   // A project with one element and one saved library template.

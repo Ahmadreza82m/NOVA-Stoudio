@@ -155,3 +155,21 @@ The in-app browser's **trusted pointer input is still broken** (screenshots stay
 ### Still not verified (environment limitation, not faked)
 - Real pointer/touch input: dragging on the logic canvas, connect mode, drag-and-drop reordering, touch gestures, and native file-picker dialogs for images. These need trusted input events, which the in-app browser no longer delivers.
 - The debugger UI, interrupted-save recovery, and image asset lifecycle in a browser.
+
+## 2026-12-22 — Phase 6: AI Studio (implementation + tests + browser verification)
+
+### What was built
+- `apps/studio/src/lib/aiStudio.ts` — pure helpers: `buildAiRequest` (OpenAI-compatible and Anthropic request shapes, endpoint override, key handling), `requestRejection` (blocks *before* fetch: no provider, no model, local provider without endpoint, missing key, empty/oversized prompt), `buildSystemPrompt` / `buildUserPrompt` (teaches the model the NOVA component schema), `extractJson` (fences, surrounding prose, truncated/malformed JSON), `parseGeneration` (unknown types skipped with warnings, non-object props replaced, fresh IDs, 64-level depth and 500-component budgets), `readAssistantReply` (chat-completions and Anthropic content blocks), `describeAiFailure` (401/403/404/429/5xx/network distinguished honestly), `insertionPlanRejection`.
+- `apps/studio/src/AISTudio.tsx` — provider picker (from the project's `aiProviders`), session-only masked API key (explicitly never stored), prompt with quick starters, target screen selector, Generate (real `fetch`), result tree with counts/warnings, "Insert into screen" using the component-library clone/budget rules, activity log, Save/Back with dirty-state handling.
+- Wired into `App.tsx` (`activeStudio` gains `"ai"`) and the Visual editor toolbar as **AI** (save-then-open, like the other studios). `ai-*` styles incl. dark theme and responsive rules.
+
+### Tests (11 suites green)
+- `scripts/test-ai-studio.mjs` — request shapes for all three provider kinds, pre-fetch rejection matrix, JSON extraction edge cases, generation budgets (unknown type, bad props, 70-level chain capped at 64), assistant-reply parsing, failure descriptions, prompts, insert budget, and an end-to-end parse → insert → `validateProject`.
+- `scripts/test-ai-studio-ui.mjs` — SSR render: provider options, masked key field, honest key note, resolved endpoint, disabled Generate with its visible reason, empty result/activity states, local-provider endpoint block, and the no-provider empty state pointing at the Data studio.
+
+### Browser verification (live app, build `index-D_ffaL_f.js`)
+- AI Studio opens from the toolbar with the configured provider `Provider 1 · gpt-4o`, masked `sk-…` key field, prompt textarea, 3 quick starters and both screens as insert targets.
+- Blocked states are visible and correct: `Enter an API key for this provider.` (openai, no key) → after a key, `Describe what you want to build.` → after a prompt, Generate enables.
+- A real request to `api.openai.com` failed at the network layer and the studio reported `The provider could not be reached. Check the endpoint URL and your network connection.` (the raw `Failed to fetch` copy was replaced with this after the first run).
+- **Full happy path with a local endpoint**: added a `local` provider `Mock local · mock-1` in Data Studio pointing at `scripts/mock-ai-endpoint.py` (a mock OpenAI-compatible server with CORS preflight, started for this verification only), saved it, then generated from the AI Studio: real fetch → parsed `4 components ready` (column + text + input + button), tree rendered with 3 nested rows, log `Generated 4 components.`
+- Insert → `Inserted 4 components into “Home”.`, state `Unsaved changes` → Save → `Saved on this device` → full page reload → layer tree shows all 6 elements restored from IndexedDB.
