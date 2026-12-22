@@ -46,7 +46,23 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Build ${{ github.event.inputs.task || 'assembleRelease' }}
         working-directory: nova-android
-        run: chmod +x gradlew && ./gradlew ${{ github.event.inputs.task || 'assembleRelease' }} --no-daemon
+        shell: bash
+        run: |
+          chmod +x gradlew
+          set -o pipefail
+          ./gradlew ${{ github.event.inputs.task || 'assembleRelease' }} --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+      # Job logs are not always downloadable from this network; surface the tail
+      # as annotations so the failure reason is visible from `gh run view`.
+      - name: Report build failure
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/gradle.log" ]; then
+            tail -n 60 "$RUNNER_TEMP/gradle.log" | while IFS= read -r line; do
+              echo "::error::gradle: $line"
+            done
+          else
+            echo "::error::gradle log was not written"
+          fi
       - name: Upload build artifacts
         if: always()
         uses: actions/upload-artifact@v4
