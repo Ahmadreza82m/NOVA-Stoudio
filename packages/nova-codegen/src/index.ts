@@ -236,6 +236,7 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
+include(":app")
 rootProject.name = "nova-studio-generated"
 `
   });
