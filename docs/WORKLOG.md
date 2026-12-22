@@ -125,3 +125,33 @@ Verification run in this session: `pnpm with 12.29.0 -r typecheck` (3 packages),
 - Browser: rendering recovered intermittently (one screenshot and one `document` click listener fired), but pointer events stopped reaching the page again immediately afterwards, so no new interaction claims are made for Code Studio, the component library or Preview Studio. They are covered by SSR render tests and pure runtime tests instead.
 
 Not executed (stated explicitly): clicking through the three new surfaces in a browser, touch input, the GitHub Actions workflows, and compilation of the generated Android project (no JDK/Android SDK on this host).
+
+## 2026-12-22 — Browser verification (part 2): Code Studio, Component Library, Preview Studio
+
+The in-app browser's **trusted pointer input is still broken** (screenshots stay blank, real taps/clicks never reach the page), but the DOM and React handlers respond: clicking an element from script (`element.click()`) runs its handler normally. Every result below was observed in the live app at `http://127.0.0.1:4173/` against the production build `index-kYQtM3g8.js`, driven through the automation tools.
+
+### Preview Studio — verified working
+- "Preview" in the editor toolbar opens the studio; header back button reads "Back to design editor".
+- Toolbar: Phone / Tablet / Foldable / Desktop + orientation buttons; switching to Tablet changed the frame caption to `820 × 1180 px · Tablet`, toggling orientation to `1180 × 820 px · Tablet`.
+- Frame caption `390 × 844 px · Phone · transitions stop at 12`; the screen renders the project's real components (`NOVA browser test`).
+- Runtime panel: `Screen Home`, `Elements 1` (later `2` after a library insert), `Variables 0`; empty activity state text present.
+- Tapping an element ran the runtime for real: activity log showed `component.tap · NOVA browser test — stopped` plus the honest warning `No event node matches this event.` (the project has no logic graph yet).
+- "Reset" cleared the log and logged `Preview reset to the last saved project state.`
+
+### Code Studio — verified working
+- "Code" in the toolbar opens the studio; file tree listed the real generator output: `settings.gradle.kts`, `build.gradle.kts`, `app/build.gradle.kts`, `AndroidManifest.xml`, `MainActivity.kt`, `NovaElement.kt`, `NovaGeneratedApp.kt`, `Home.kt`, `DataModels.kt`, `ApiDefinitions.kt`, `AiProviders.kt`.
+- Summary counts: `11` generated files, `7` Kotlin sources, `3` Gradle scripts, `1` screen composable, `0` validation issues.
+- Source viewer: `settings.gradle.kts — 15 lines · 258 B` with line numbers starting at 1; selecting `MainActivity.kt` swapped the content (15 lines, contains `setContent`).
+- Search filter works: typing `kotlin` narrowed the tree to the 7 Kotlin files.
+- "ZIP" generated the archive with no window errors and showed `Native Android project generated (11 files + Gradle wrapper).`
+
+### Component Library — verified working
+- Selecting an element changed the save input placeholder to `Name this element…`; Save stays disabled until a name is typed.
+- Typing `Headline block` and saving created the entry (`Headline block — 1 element`) and cleared the input.
+- Clicking the entry inserted a clone: layer tree went 1 → 2 elements and the new clone became the selected layer.
+- Saving the same name as `headline BLOCK` was rejected with the exact toast `A library component with that name already exists.` — still 1 entry, and the save state stayed `Saved` (no project mutation).
+- **Persistence**: Save, full page reload, reopen the project → the entry and both layers were restored from IndexedDB.
+
+### Still not verified (environment limitation, not faked)
+- Real pointer/touch input: dragging on the logic canvas, connect mode, drag-and-drop reordering, touch gestures, and native file-picker dialogs for images. These need trusted input events, which the in-app browser no longer delivers.
+- The debugger UI, interrupted-save recovery, and image asset lifecycle in a browser.
