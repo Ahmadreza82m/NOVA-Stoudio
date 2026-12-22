@@ -56,13 +56,18 @@ jobs:
       - name: Report build failure
         if: failure()
         run: |
-          if [ -f "$RUNNER_TEMP/gradle.log" ]; then
-            tail -n 60 "$RUNNER_TEMP/gradle.log" | while IFS= read -r line; do
-              echo "::error::gradle: $line"
-            done
-          else
-            echo "::error::gradle log was not written"
+          LOG="$RUNNER_TEMP/gradle.log"
+          if [ ! -f "$LOG" ]; then echo "::error::gradle log was not written"; exit 0; fi
+          # Prefer the real cause (Kotlin/Gradle error messages) over the stack trace.
+          awk '
+            /What went wrong/ { grab=1; n=0 }
+            /^e: / || /error:/ || /FAILURE:/ || /Execution failed for task/ { grab=1; n=0 }
+            grab { print; n++; if (n>14) grab=0 }
+          ' "$LOG" > "$RUNNER_TEMP/gradle-cause.log"
+          if [ ! -s "$RUNNER_TEMP/gradle-cause.log" ]; then
+            tail -n 40 "$LOG" > "$RUNNER_TEMP/gradle-cause.log"
           fi
+          while IFS= read -r line; do echo "::error::gradle: $line"; done < "$RUNNER_TEMP/gradle-cause.log"
       - name: Upload build artifacts
         if: always()
         uses: actions/upload-artifact@v4
