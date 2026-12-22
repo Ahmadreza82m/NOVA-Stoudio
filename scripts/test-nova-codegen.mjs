@@ -48,6 +48,8 @@ assert.ok(byPath.get("app/src/main/kotlin/com/example/novaapp/ApiDefinitions.kt"
 assert.ok(byPath.get("app/src/main/kotlin/com/example/novaapp/AiProviders.kt").includes("NovaAiProvider"), "AiProviders.kt should declare provider classes");
 assert.ok(byPath.get("settings.gradle.kts").includes('rootProject.name = "nova-studio-generated"'), "settings should contain the generated root project name");
 assert.ok(byPath.get("settings.gradle.kts").includes('include(":app")'), "settings must include the app module, otherwise no Gradle task exists to build");
+assert.ok(byPath.has("gradle.properties"), "gradle.properties should be generated");
+assert.ok(byPath.get("gradle.properties").includes("android.useAndroidX=true"), "gradle.properties must enable AndroidX or :app:checkReleaseAarMetadata fails on androidx.* dependencies");
 assert.ok(byPath.get("app/build.gradle.kts").includes('applicationId = "com.example.novaapp"'), "app build file should contain the application ID");
 assert.ok(byPath.get("app/src/main/AndroidManifest.xml").includes("com.example.novaapp") || byPath.get("app/src/main/AndroidManifest.xml").includes("android:label"), "manifest should contain the project identity");
 assert.ok(byPath.get("app/src/main/kotlin/com/example/novaapp/NovaElement.kt").includes("class NovaElement"), "NovaElement.kt should declare the element model");

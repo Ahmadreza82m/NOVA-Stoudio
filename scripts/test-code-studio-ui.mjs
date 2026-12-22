@@ -15,6 +15,13 @@ async function loadCore() {
 }
 const core = await loadCore();
 
+async function loadCodegen() {
+  const source = await readFile(new URL("../packages/nova-codegen/src/index.ts", import.meta.url), "utf8");
+  const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } });
+  return import("data:text/javascript;base64," + Buffer.from(compiled.outputText).toString("base64"));
+}
+const codegen = await loadCodegen();
+
 const server = await createServer({
   root: studioRoot,
   logLevel: "error",
@@ -37,6 +44,13 @@ try {
 
   const project = core.createEmptyProject("Code studio render");
 
+  // Expected counts come from the generator itself, so adding a generated file
+  // (gradle.properties, for example) does not silently invalidate this test.
+  const generated = codegen.generateAndroidProject(project);
+  const expectedFiles = generated.length;
+  const expectedKotlin = generated.filter(file => file.path.endsWith(".kt")).length;
+  const expectedGradle = generated.filter(file => file.path.endsWith(".kts")).length;
+
   const html = render(project);
   assert.ok(html.length > 800, "Code Studio should render a real interface");
   assert.ok(html.includes("CODE GENERATOR"), "the studio heading should be rendered");
@@ -47,10 +61,10 @@ try {
   assert.ok(html.includes("AndroidManifest.xml"), "the manifest should be listed");
   assert.ok(html.includes("MainActivity.kt"), "the activity should be listed");
   assert.ok(html.includes("Home.kt"), "the page screen composable should be listed");
-  assert.match(html, /<b>8<\/b> files/, "the file count should match the generator output");
-  assert.match(html, /<b>4<\/b><span>Kotlin sources/, "the Kotlin source count should be shown");
-  assert.match(html, /<b>3<\/b><span>Gradle scripts/, "the Gradle script count should be shown");
-  assert.match(html, /<b>1<\/b><span>Screen composables/, "the screen count should be shown");
+  assert.match(html, new RegExp(`<b>${expectedFiles}<\\/b> files`), "the file count should match the generator output");
+  assert.match(html, new RegExp(`<b>${expectedKotlin}<\\/b><span>Kotlin sources`), "the Kotlin source count should be shown");
+  assert.match(html, new RegExp(`<b>${expectedGradle}<\\/b><span>Gradle scripts`), "the Gradle script count should be shown");
+  assert.match(html, new RegExp(`<b>${project.pages.length}<\\/b><span>Screen composables`), "the screen count should be shown");
   assert.match(html, /<b>0<\/b><span>Validation issues/, "a valid project should report no issues");
 
   // The first generated file is selected by default and its real source is shown.
@@ -70,7 +84,7 @@ try {
   assert.ok(storesHtml.includes("DataModels.kt"), "data model Kotlin should be listed");
   assert.ok(storesHtml.includes("ApiDefinitions.kt"), "API Kotlin should be listed");
   assert.ok(storesHtml.includes("AiProviders.kt"), "AI provider Kotlin should be listed");
-  assert.match(storesHtml, /<b>11<\/b> files/, "the file count should include store files");
+  assert.match(storesHtml, new RegExp(`<b>${codegen.generateAndroidProject(withStores).length}<\\/b> files`), "the file count should include store files");
 
   // An invalid project surfaces its issues instead of claiming everything is fine.
   const broken = structuredClone(project);

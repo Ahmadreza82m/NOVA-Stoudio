@@ -241,6 +241,16 @@ rootProject.name = "nova-studio-generated"
 `
   });
   files.push({
+    path: "gradle.properties",
+    content: `# Jetpack Compose depends on androidx.*; without this flag the Gradle build
+# fails in :app:checkReleaseAarMetadata before compiling any Kotlin.
+android.useAndroidX=true
+android.nonTransitiveRClass=true
+org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8
+kotlin.code.style=official
+`
+  });
+  files.push({
     path: "build.gradle.kts",
     content: `plugins {
     id("com.android.application") version "8.6.1" apply false
