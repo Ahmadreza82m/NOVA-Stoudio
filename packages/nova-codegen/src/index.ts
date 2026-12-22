@@ -280,6 +280,16 @@ android {
     buildFeatures {
         compose = true
     }
+    // AGP defaults Java to 1.8 while the Kotlin Android plugin compiles for the
+    // JDK running the build (17 on CI); without matching targets Gradle fails
+    // with "Inconsistent JVM-target compatibility detected".
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
 }
 
 dependencies {
