@@ -65,10 +65,36 @@ assert.ok(renderer.includes("import androidx.compose.ui.Modifier\n"), "Modifier 
 assert.ok(!renderer.includes("import androidx.compose.ui.Modifier.Modifier"), "the wrong Modifier import must not be generated");
 assert.ok(renderer.includes("@Composable\nfun renderNovaComponents("), "renderNovaComponents must be a composable or Kotlin rejects its calls");
 assert.ok(renderer.includes("@Composable\nfun renderNovaElement("), "renderNovaElement must be a composable or Kotlin rejects its calls");
+const appEntry = byPath.get("app/src/main/kotlin/com/example/novaapp/NovaGeneratedApp.kt");
 assert.ok(
-  byPath.get("app/src/main/kotlin/com/example/novaapp/NovaGeneratedApp.kt").includes("HomeScreen()"),
-  "NovaGeneratedApp should render the first page's screen composable instead of duplicating its elements"
+  appEntry.includes("HomeScreen()"),
+  "NovaGeneratedApp should render screen composables instead of duplicating its elements"
 );
+assert.ok(
+  appEntry.includes("SettingsScreen()"),
+  "every generated page must be reachable from the app entry point, not only the first one"
+);
+assert.ok(appEntry.includes("TabRow"), "a multi-page app needs a real tab bar to switch pages");
+assert.ok(
+  appEntry.includes("import androidx.compose.material3.TabRow"),
+  "TabRow must be imported from material3"
+);
+assert.ok(
+  appEntry.includes("rememberSaveable"),
+  "the selected page must survive configuration changes"
+);
+assert.ok(
+  appEntry.includes("else -> HomeScreen()"),
+  "an out-of-range page index must fall back to the first screen"
+);
+
+// A single-page app renders its screen directly — no dead tab bar.
+const singleProject = core.createEmptyProject("Single page");
+const singleEntry = new Map(
+  codegen.generateAndroidProject(singleProject).map(file => [file.path, file.content])
+).get("app/src/main/kotlin/com/example/novaapp/NovaGeneratedApp.kt");
+assert.ok(singleEntry.includes("HomeScreen()"), "a one-page app should render its screen");
+assert.ok(!singleEntry.includes("TabRow"), "a one-page app must not show a tab bar");
 assert.ok(
   byPath.get("app/src/main/kotlin/com/example/novaapp/screens/Home.kt").includes('"Hello"'),
   "the Home screen should embed its own page elements"
