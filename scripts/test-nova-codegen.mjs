@@ -61,6 +61,8 @@ const renderer = byPath.get("app/src/main/kotlin/com/example/novaapp/NovaElement
 assert.ok(renderer.includes("import androidx.compose.foundation.layout.Column"), "Column lives in foundation.layout, not material3 (a material3 import does not compile)");
 assert.ok(renderer.includes("import androidx.compose.foundation.layout.Row"), "Row lives in foundation.layout, not material3");
 assert.ok(renderer.includes("import androidx.compose.runtime.Composable"), "@Composable must be imported for the renderer functions");
+assert.ok(renderer.includes("import androidx.compose.ui.Modifier\n"), "Modifier is declared in package androidx.compose.ui (ui.Modifier.Modifier does not resolve)");
+assert.ok(!renderer.includes("import androidx.compose.ui.Modifier.Modifier"), "the wrong Modifier import must not be generated");
 assert.ok(renderer.includes("@Composable\nfun renderNovaComponents("), "renderNovaComponents must be a composable or Kotlin rejects its calls");
 assert.ok(renderer.includes("@Composable\nfun renderNovaElement("), "renderNovaElement must be a composable or Kotlin rejects its calls");
 assert.ok(
