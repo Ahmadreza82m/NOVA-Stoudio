@@ -57,6 +57,12 @@ assert.ok(byPath.get("app/build.gradle.kts").includes('applicationId = "com.exam
 assert.ok(byPath.get("app/src/main/AndroidManifest.xml").includes("com.example.novaapp") || byPath.get("app/src/main/AndroidManifest.xml").includes("android:label"), "manifest should contain the project identity");
 assert.ok(byPath.get("app/src/main/kotlin/com/example/novaapp/NovaElement.kt").includes("class NovaElement"), "NovaElement.kt should declare the element model");
 assert.ok(byPath.get("app/src/main/kotlin/com/example/novaapp/NovaElement.kt").includes('"text"'), "NovaElement.kt should handle text elements");
+const renderer = byPath.get("app/src/main/kotlin/com/example/novaapp/NovaElement.kt");
+assert.ok(renderer.includes("import androidx.compose.foundation.layout.Column"), "Column lives in foundation.layout, not material3 (a material3 import does not compile)");
+assert.ok(renderer.includes("import androidx.compose.foundation.layout.Row"), "Row lives in foundation.layout, not material3");
+assert.ok(renderer.includes("import androidx.compose.runtime.Composable"), "@Composable must be imported for the renderer functions");
+assert.ok(renderer.includes("@Composable\nfun renderNovaComponents("), "renderNovaComponents must be a composable or Kotlin rejects its calls");
+assert.ok(renderer.includes("@Composable\nfun renderNovaElement("), "renderNovaElement must be a composable or Kotlin rejects its calls");
 assert.ok(
   byPath.get("app/src/main/kotlin/com/example/novaapp/NovaGeneratedApp.kt").includes("HomeScreen()"),
   "NovaGeneratedApp should render the first page's screen composable instead of duplicating its elements"
