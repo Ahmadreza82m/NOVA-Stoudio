@@ -35,8 +35,12 @@ async function collectImageAssets(project: NovaProject): Promise<Record<string, 
   return imageAssets;
 }
 
-export async function buildNativeProjectZip(project: NovaProject, baseUrl: string): Promise<{ blob: Blob; files: ReturnType<typeof generateAndroidProject> }> {
-  const files = generateAndroidProject(project, { imageAssets: await collectImageAssets(project) });
+export async function buildNativeProjectZip(
+  project: NovaProject,
+  baseUrl: string,
+  imageAssetsOverride?: Record<string, Uint8Array>
+): Promise<{ blob: Blob; files: ReturnType<typeof generateAndroidProject> }> {
+  const files = generateAndroidProject(project, { imageAssets: imageAssetsOverride ?? await collectImageAssets(project) });
   const zip = new JSZip();
   for (const file of files) zip.file(file.path, file.binary ?? file.content);
   const wrapperEntries = await Promise.all(WRAPPER_FILES.map(async ([assetPath, zipPath]) => {
