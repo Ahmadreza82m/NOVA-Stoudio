@@ -1,6 +1,7 @@
 import type { NovaProject } from "@nova/project-core";
 import { generateAndroidProject } from "@nova/nova-codegen";
 import JSZip from "jszip";
+import { assetRepository } from "./projectRepository";
 
 /** Gradle wrapper assets that ship with every generated project so it builds with ./gradlew. */
 const WRAPPER_FILES = [
@@ -19,10 +20,25 @@ export function nativeZipFileName(project: NovaProject): string {
  * This is the single implementation shared by the dashboard download and the
  * Code Studio download button, so both always produce the same archive.
  */
+/** Read every stored image asset so the exported project renders real drawables. */
+async function collectImageAssets(project: NovaProject): Promise<Record<string, Uint8Array>> {
+  const imageAssets: Record<string, Uint8Array> = {};
+  for (const resource of project.resources) {
+    if (resource.kind !== "image") continue;
+    try {
+      const blob = await assetRepository.get(resource.id);
+      if (blob) imageAssets[resource.id] = new Uint8Array(await blob.arrayBuffer());
+    } catch {
+      // A missing blob keeps the empty-box fallback instead of failing the export.
+    }
+  }
+  return imageAssets;
+}
+
 export async function buildNativeProjectZip(project: NovaProject, baseUrl: string): Promise<{ blob: Blob; files: ReturnType<typeof generateAndroidProject> }> {
-  const files = generateAndroidProject(project);
+  const files = generateAndroidProject(project, { imageAssets: await collectImageAssets(project) });
   const zip = new JSZip();
-  for (const file of files) zip.file(file.path, file.content);
+  for (const file of files) zip.file(file.path, file.binary ?? file.content);
   const wrapperEntries = await Promise.all(WRAPPER_FILES.map(async ([assetPath, zipPath]) => {
     const response = await fetch(`${baseUrl}${assetPath}`);
     if (!response.ok) throw new Error(`Gradle wrapper asset missing (${assetPath}).`);

@@ -134,6 +134,50 @@ assert.equal(new Set(screenFunctions).size, screenFunctions.length, "page compos
 const dupProject = core.createEmptyProject("Duplicate pages");
 dupProject.pages[0].name = "Home";
 dupProject.pages.push({ id: "p-2", name: "Home", route: "/home2", components: [] });
+// Image assets become real Android drawables with a painter lookup table.
+const imageProject = structuredClone(project);
+imageProject.resources = [{ id: "Img-1_A", kind: "image", name: "Photo.PNG", path: "images/Photo.PNG" }];
+imageProject.pages[0].components.push({ id: "c-img", type: "image", props: { assetId: "Img-1_A", accessibilityLabel: "Hero photo", imageFit: "contain" } });
+const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const imageFiles = codegen.generateAndroidProject(imageProject, { imageAssets: { "Img-1_A": pngBytes } });
+const imageByPath = new Map(imageFiles.map(file => [file.path, file]));
+const drawable = imageByPath.get("app/src/main/res/drawable/nova_img_1_a.png");
+assert.ok(drawable, "an exported image must be emitted as an Android drawable resource");
+assert.deepEqual(Array.from(drawable.binary ?? []), Array.from(pngBytes), "the drawable bytes must pass through unchanged");
+assert.equal(drawable.content, "", "binary files carry their payload in binary, not content");
+const imageAssetsKt = imageByPath.get("app/src/main/kotlin/com/example/novaapp/ImageAssets.kt");
+assert.ok(imageAssetsKt, "ImageAssets.kt must always exist because the renderer references it");
+assert.ok(
+  imageAssetsKt.content.includes('"Img-1_A" -> painterResource(R.drawable.nova_img_1_a)'),
+  "the painter lookup must map the asset id to its sanitized drawable name"
+);
+const imageRenderer = imageByPath.get("app/src/main/kotlin/com/example/novaapp/NovaElement.kt").content;
+assert.ok(imageRenderer.includes("novaImagePainter(assetId)"), "the image branch must resolve its painter");
+assert.ok(imageRenderer.includes("import androidx.compose.foundation.Image"), "Image must be imported to render a drawable");
+assert.ok(imageRenderer.includes('import androidx.compose.ui.layout.ContentScale'), "ContentScale must be imported for image fitting");
+assert.ok(imageRenderer.includes('"contain" -> ContentScale.Fit'), "imageFit=contain must map to ContentScale.Fit");
+assert.ok(imageRenderer.includes("contentDescription"), "the accessibility label must reach the image");
+const imageHomeScreen = imageByPath.get("app/src/main/kotlin/com/example/novaapp/screens/Home.kt").content;
+assert.ok(
+  imageHomeScreen.includes('"accessibilityLabel" to "Hero photo"'),
+  "the image element must carry its accessibility label into Kotlin"
+);
+assert.ok(imageHomeScreen.includes('"imageFit" to "contain"'), "the image fitting mode must be carried into Kotlin");
+
+// Android drawables cannot store GIF/AVIF: those assets are skipped, not corrupted.
+const gifProject = structuredClone(imageProject);
+gifProject.resources = [{ id: "img-gif", kind: "image", name: "anim.gif", path: "images/anim.gif" }];
+gifProject.pages[0].components[0].props.assetId = "img-gif";
+const gifFiles = codegen.generateAndroidProject(gifProject, { imageAssets: { "img-gif": pngBytes } });
+assert.ok(!gifFiles.some(file => file.path.endsWith(".gif")), "unsupported image formats must not be emitted as drawables");
+const gifAssetsKt = gifFiles.find(file => file.path.endsWith("ImageAssets.kt")).content;
+assert.ok(gifAssetsKt.includes("else -> null") && !gifAssetsKt.includes("anim"), "an unsupported asset must fall back to the empty box");
+
+// Without exported bytes the project still generates and falls back honestly.
+const noBytesKt = files.find(file => file.path.endsWith("ImageAssets.kt")).content;
+assert.ok(noBytesKt.includes("else -> null"), "the no-asset fallback must be generated");
+assert.ok(!noBytesKt.includes("painterResource(R.drawable"), "no drawable may be referenced when none was exported");
+
 const dupFiles = codegen.generateAndroidProject(dupProject);
 const dupScreens = dupFiles.filter(file => file.path.includes("/screens/"));
 assert.equal(dupScreens.length, 2, "duplicate page names should still generate two screen files");
