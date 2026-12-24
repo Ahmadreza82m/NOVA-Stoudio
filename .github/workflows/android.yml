@@ -65,8 +65,9 @@ jobs:
         run: |
           APK_DIR="nova-android/app/build/outputs/apk/release"
           UNSIGNED="$APK_DIR/app-release-unsigned.apk"
-          if [ ! -f "$UNSIGNED" ]; then
-            echo "No unsigned release APK at $UNSIGNED (debug/bundle task) — skipping signing."
+          AAB="nova-android/app/build/outputs/bundle/release/app-release.aab"
+          if [ ! -f "$UNSIGNED" ] && [ ! -f "$AAB" ]; then
+            echo "No unsigned release output (debug task) — skipping signing."
             exit 0
           fi
           KEYSTORE="$RUNNER_TEMP/ci.keystore"
@@ -83,13 +84,22 @@ jobs:
             ALIAS="nova"; STOREPASS="nova-ci"; KEYPASS="nova-ci"
             echo "::warning::No ANDROID_KEYSTORE_BASE64 secret configured — signed with an ephemeral CI key (installable, but a later run produces a different signature)."
           fi
-          APKSIGNER="$ANDROID_HOME/build-tools/34.0.0/apksigner"
-          chmod +x "$APKSIGNER" || true
-          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass "pass:$STOREPASS" \
-            --ks-key-alias "$ALIAS" --key-pass "pass:$KEYPASS" \
-            --out "$APK_DIR/app-release.apk" "$UNSIGNED"
-          "$APKSIGNER" verify --print-certs "$APK_DIR/app-release.apk"
-          rm -f "$UNSIGNED"
+          if [ -f "$UNSIGNED" ]; then
+            APKSIGNER="$ANDROID_HOME/build-tools/34.0.0/apksigner"
+            chmod +x "$APKSIGNER" || true
+            "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass "pass:$STOREPASS" \
+              --ks-key-alias "$ALIAS" --key-pass "pass:$KEYPASS" \
+              --out "$APK_DIR/app-release.apk" "$UNSIGNED"
+            "$APKSIGNER" verify --print-certs "$APK_DIR/app-release.apk"
+            rm -f "$UNSIGNED"
+          fi
+          if [ -f "$AAB" ]; then
+            # App Bundles use the JAR signing scheme, which is what jarsigner produces.
+            jarsigner -keystore "$KEYSTORE" -storepass "$STOREPASS" -keypass "$KEYPASS" \
+              -sigalg SHA256withRSA -digestalg SHA256 "$AAB" "$ALIAS"
+            jarsigner -verify "$AAB" >/dev/null
+            echo "AAB signed and verified."
+          fi
       # Job logs are not always downloadable from this network; surface the tail
       # as annotations so the failure reason is visible from `gh run view`.
       - name: Report build failure

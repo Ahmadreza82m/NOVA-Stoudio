@@ -254,3 +254,11 @@ The in-app browser's **trusted pointer input is still broken** (screenshots stay
 - `scripts/test-nova-codegen.mjs` extended: drawable emitted with unchanged bytes, sanitized name (`Img-1_A` → `nova_img_1_a`), painter table entry, `Image`/`ContentScale` imports, `contentDescription` + `imageFit` mapping, GIF skipped, no-bytes fallback clean.
 - 13 green suites + typecheck + build; Code Studio in the live app lists `ImageAssets.kt` with the real lookup (bundle `index-Bw4bTQP4.js`).
 - GitHub Actions: runs **51450115412** (tab bar) and the `02e7fec` push both green — CI now machine-compiles the drawable + `painterResource` branch every push.
+
+### Release APK signing (phase 10 finishing touch)
+- The CI artifact was `app-release-unsigned.apk` — real but not installable. `.github/workflows/android.yml` gained a **Sign the release APK** step: it uses the repository secrets (`ANDROID_KEYSTORE_BASE64` + password/alias) when configured, otherwise generates an ephemeral CI keystore and emits a `::warning::` saying so; `apksigner sign` + `apksigner verify --print-certs` run in the step, the unsigned file is removed, and `bundleRelease` outputs are signed with `jarsigner` (the JAR scheme App Bundles use).
+- Verified end to end: run **51568473022** green (`✓ Sign the release APK`), artifact `nova-android-assembleRelease` (6 075 943 bytes) downloaded, and `apksigner verify --print-certs` inside the Android container reports `Signer #1 certificate DN: CN=NOVA Studio CI, OU=CI` — a genuinely installable APK.
+- The failure-report step now distinguishes "Gradle failed" from "a later step failed" so a signing error is not mislabelled as a build error.
+
+### Decision: data-store runtime code dropped from the optional generator depth
+- The generated app was slated to gain "data-store runtime code", but no component in `project-core` and no runtime path (`previewRuntime`, Preview Studio) binds UI to Data Studio collections, and logic graphs are not exported to Kotlin either — so generated store code would be unreachable dead code, against the "real functionality only" rule. Revisit when a binding feature ships in the studio itself.
