@@ -206,3 +206,32 @@ The in-app browser's **trusted pointer input is still broken** (screenshots stay
 - Defects fixed to get there (each one was the whole cause of a red run): `setup-android@v3` incompatible with modern runners → dropped; missing `include(":app")`; missing `android.useAndroidX=true` (new generated `gradle.properties`); Java 1.8 vs Kotlin 17 JVM-target mismatch (pinned both to 17); Compose renderer errors (`Column`/`Row` imported from `material3`, missing `@Composable`, `Modifier` imported from `ui.Modifier.Modifier` instead of `ui.Modifier`).
 - The workflow prints the **real Gradle failure cause** as `::error::` annotations (job logs are not downloadable from this network) — every iteration above was diagnosed through `gh run view` annotations.
 - Local build (proot Ubuntu, JDK + SDK 36.0.0): still stops at `Failed to find Build Tools revision 34.0.0`; copying/faking 34.0.0 was not recognized by AGP and `sdkmanager` cannot reach `dl.google.com` from the container. CI now provides the authoritative machine-compiled result, so this is no longer blocking.
+
+## 2026-12-24 — browser verification batch: dragging, reorder, save failure, image lifecycle
+
+### Multi-page navigation in the generated app (generator feature)
+- `NOVA_APP_KOTLIN` now emits a real Material3 `TabRow` navigation for projects with 2+ pages (`rememberSaveable` page index, `when` over all `XScreen()` composables with an `else` fallback to the first page); a single-page project still renders its screen directly with no dead tab bar; a page-less project keeps the raw component fallback.
+- `scripts/test-nova-codegen.mjs`: asserts `SettingsScreen()` is reachable, `TabRow` + its import, `rememberSaveable`, the `else -> HomeScreen()` fallback, and that a one-page project has no `TabRow`.
+- Verified three ways: 12 green suites, Code Studio in the live app shows the single-page entry (`fun NovaGeneratedApp() { HomeScreen() }`) for the 1-page verification project, and the **Android workflow compiled the 2-page sample (run 51450115412, green)** — so the `TabRow` code is machine-compiled, not just eyeballed.
+
+### Logic canvas node dragging (previously "pointer-driven, unverified")
+- Synthetic `pointerdown/pointermove/pointerup` events on the first node moved it `(90px,90px)` → `(160px,135px)` — exactly the dispatched +70/+45 delta; the other node stayed put.
+- Persistence: Save → `Logic graph saved on this device.` → full page reload → node still at `(160px,135px)`.
+
+### Layer reordering (two mechanisms, both verified)
+- **Up/down buttons in the layers panel**: clicked `Move Welcome back down` → order changed from `[... column, Welcome back, input, Continue]` to `[... column, input, Welcome back, Continue]`, with the autosave notice `All changes saved on this device.`
+- **HTML5 drag-and-drop on the canvas**: synthetic `DragEvent`s with a constructed `DataTransfer` (dragstart on the last wrap → dragover/drop on the first) fired the real React handlers — the handler stored the true component UUID and `handleDropBefore` moved `Welcome back` from last to first in the layer list.
+
+### Interrupted save: honest failure + recovery
+- Patched `IDBDatabase.prototype.transaction` to throw, clicked Save → notice `Simulated interrupted save: storage transaction failed.` (the real error surfaced, no silent data loss, no fake success).
+- Restored the prototype, clicked Save again → `All changes saved on this device.`; the project reloaded intact afterwards.
+
+### Image asset lifecycle (full loop, in the live app)
+- Native file choosers cannot be opened by this automation, so the PNG was assigned through `browser_upload_file` with `method: "drop"` targeted at `.asset-file-input` — the React `onChange` fired and the asset was created.
+- Upload → grid item `nova-test-image.png | 0.00 MB · 1 used`, button flipped to `Replace image`, `<img>` rendered inside the phone screen.
+- **Usage guard**: while attached, Delete was `disabled` with title `Remove this image from elements first`; after `Remove image from element` it became enabled.
+- Delete → native `confirm()` answered through the dialog handler → grid empty, `Saved images` section gone, notice `All changes saved on this device.` Left the project clean.
+
+### Zoom controls (replaces the obsolete "touch gestures" item)
+- Logic canvas zoom buttons: `100%` → `−` → `90%` → `+` → `100%`.
+- `grep -r "onTouch|TouchEvent|touchstart" apps/studio/src` returns **nothing**: the studios have no touch-event handlers at all (zoom is button-driven, dragging is pointer/drag based), so there is no touch gesture feature left to verify — the old gap item was based on a wrong assumption and is dropped from the remaining-work list.
