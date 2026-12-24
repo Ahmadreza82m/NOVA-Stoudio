@@ -51,6 +51,45 @@ jobs:
           chmod +x gradlew
           set -o pipefail
           ./gradlew ${{ github.event.inputs.task || 'assembleRelease' }} --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+      # An unsigned release APK cannot be installed. Sign it with the repo's
+      # persistent keystore when configured, otherwise with an ephemeral CI key
+      # (clearly still installable; swap in secrets to publish updates).
+      - name: Sign the release APK
+        if: success()
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEYPASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        shell: bash
+        run: |
+          APK_DIR="nova-android/app/build/outputs/apk/release"
+          UNSIGNED="$APK_DIR/app-release-unsigned.apk"
+          if [ ! -f "$UNSIGNED" ]; then
+            echo "No unsigned release APK at $UNSIGNED (debug/bundle task) — skipping signing."
+            exit 0
+          fi
+          KEYSTORE="$RUNNER_TEMP/ci.keystore"
+          if [ -n "$KEYSTORE_B64" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$KEYSTORE"
+            ALIAS="${KEY_ALIAS:-nova}"
+            STOREPASS="${STORE_PASS:-nova}"
+            KEYPASS="${KEY_PASS:-$STOREPASS}"
+            echo "Using the repository signing keystore."
+          else
+            keytool -genkeypair -keystore "$KEYSTORE" -storepass nova-ci -keypass nova-ci \
+              -alias nova -keyalg RSA -keysize 2048 -validity 3650 \
+              -dname "CN=NOVA Studio CI, OU=CI" >/dev/null 2>&1
+            ALIAS="nova"; STOREPASS="nova-ci"; KEYPASS="nova-ci"
+            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret configured — signed with an ephemeral CI key (installable, but a later run produces a different signature)."
+          fi
+          APKSIGNER="$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          chmod +x "$APKSIGNER" || true
+          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass "pass:$STOREPASS" \
+            --ks-key-alias "$ALIAS" --key-pass "pass:$KEYPASS" \
+            --out "$APK_DIR/app-release.apk" "$UNSIGNED"
+          "$APKSIGNER" verify --print-certs "$APK_DIR/app-release.apk"
+          rm -f "$UNSIGNED"
       # Job logs are not always downloadable from this network; surface the tail
       # as annotations so the failure reason is visible from `gh run view`.
       - name: Report build failure
@@ -58,6 +97,10 @@ jobs:
         run: |
           LOG="$RUNNER_TEMP/gradle.log"
           if [ ! -f "$LOG" ]; then echo "::error::gradle log was not written"; exit 0; fi
+          if ! grep -q "FAILURE:" "$LOG"; then
+            echo "::error::Gradle finished successfully — a later step (signing/upload) failed; see its log."
+            exit 0
+          fi
           # Prefer the real cause (Kotlin/Gradle error messages) over the stack trace.
           awk '
             /What went wrong/ { grab=1; n=0 }
