@@ -235,3 +235,22 @@ The in-app browser's **trusted pointer input is still broken** (screenshots stay
 ### Zoom controls (replaces the obsolete "touch gestures" item)
 - Logic canvas zoom buttons: `100%` → `−` → `90%` → `+` → `100%`.
 - `grep -r "onTouch|TouchEvent|touchstart" apps/studio/src` returns **nothing**: the studios have no touch-event handlers at all (zoom is button-driven, dragging is pointer/drag based), so there is no touch gesture feature left to verify — the old gap item was based on a wrong assumption and is dropped from the remaining-work list.
+
+## 2026-12-24 — image assets in the generated Android app
+
+### The gap
+- The generated renderer mapped `image` elements to an empty `Box { }` ("Image assets require the Android image loading pipeline"), and the ZIP export shipped no image bytes — so every NOVA app with pictures lost them on the way to Android.
+
+### What was built
+- **`generateAndroidProject(project, options)`** now accepts `options.imageAssets` (bytes keyed by resource id) and emits:
+  - `app/src/main/res/drawable/nova_<sanitized-id>.<ext>` with the raw bytes on `GeneratedFile.binary` (`content` stays empty for binaries; `png/jpg/jpeg/webp` only — GIF/AVIF cannot be Android drawables and are skipped with an honest fallback, not corrupted);
+  - `ImageAssets.kt` — a `@Composable novaImagePainter(assetId)` `when` table mapping each shipped asset to `painterResource(R.drawable…)`, always emitted (with `else -> null`) because the renderer references it.
+- **Renderer**: the `image` branch now resolves the painter and renders `Image(painter, contentDescription = accessibilityLabel, contentScale = Fit/FillBounds/Crop from imageFit)` — the studio's accessibility label and fitting mode travel into Kotlin (added to `emitElements`); unknown/missing assets keep the empty `Box`.
+- **ZIP export** (`nativeExport.ts`): `collectImageAssets` reads every image blob from IndexedDB (`assetRepository`) and packs the drawables into the archive; a missing blob degrades to the fallback instead of failing the export. New optional third parameter allows tests to inject bytes directly.
+- **CLI/CI** (`scripts/generate-android-project.mjs`): writes `file.binary` when present and attaches a **structurally valid 1×1 PNG generated with `zlib.crc32`** as a synthetic `ci-pixel` resource, so GitHub Actions compiles the real `painterResource`/`R.drawable` branch on every push (aapt2 validates the PNG).
+
+### Verification
+- New 13th suite `scripts/test-native-export.mjs` (vite `ssrLoadModule` + stubbed `fetch`): the ZIP contains the text sources, `gradlew` + wrapper jar, `ImageAssets.kt` with the `painterResource` mapping, and the drawable **byte-for-byte round-trip**; without asset bytes the ZIP still builds and ships only the `else -> null` fallback. Chained into `test:core`.
+- `scripts/test-nova-codegen.mjs` extended: drawable emitted with unchanged bytes, sanitized name (`Img-1_A` → `nova_img_1_a`), painter table entry, `Image`/`ContentScale` imports, `contentDescription` + `imageFit` mapping, GIF skipped, no-bytes fallback clean.
+- 13 green suites + typecheck + build; Code Studio in the live app lists `ImageAssets.kt` with the real lookup (bundle `index-Bw4bTQP4.js`).
+- GitHub Actions: runs **51450115412** (tab bar) and the `02e7fec` push both green — CI now machine-compiles the drawable + `painterResource` branch every push.
