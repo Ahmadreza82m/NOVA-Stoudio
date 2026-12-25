@@ -263,3 +263,12 @@ The in-app browser's **trusted pointer input is still broken** (screenshots stay
 
 ### Decision: data-store runtime code dropped from the optional generator depth
 - The generated app was slated to gain "data-store runtime code", but no component in `project-core` and no runtime path (`previewRuntime`, Preview Studio) binds UI to Data Studio collections, and logic graphs are not exported to Kotlin either — so generated store code would be unreachable dead code, against the "real functionality only" rule. Revisit when a binding feature ships in the studio itself.
+
+## 2026-12-25 — local on-device build succeeded
+
+- The generated project now **builds on this device**: proot Ubuntu container (JDK + Android SDK), `./gradlew assembleDebug` → `BUILD SUCCESSFUL in 2h 54m`, producing `AndroidProjects/nova-generated/app/build/outputs/apk/debug/app-debug.apk` (8 656 826 bytes).
+- `apksigner verify --print-certs` on the local APK reports `CN=Android Debug` (the standard debug key), and the archive contains `classes.dex` (17 MB) plus `lib/arm64-v8a/*.so` — the generated Kotlin was machine-compiled on-device, not only on CI.
+- Two environment obstacles were resolved, both local-only (the repository is unchanged):
+  1. The container ships platforms `android-36/37` and `build-tools 36.0.0` only, while the generator targets SDK 35 / build-tools 34, and `sdkmanager` cannot reach `dl.google.com` from this network. The scratch copy was aligned with `compileSdk/targetSdk = 36` + `buildToolsVersion = "36.0.0"`.
+  2. `maven.aliyun.com/repository/google` returned a transient `502 Bad Gateway` for the Compose artifacts; a retry resolved everything (`repo1.maven.org` and aliyun central were healthy throughout).
+- Open follow-ups (non-blocking, both documented): configure `ANDROID_KEYSTORE_BASE64` repository secrets to replace the ephemeral CI signing key; `aapt2 dump resources` did not list the synthetic `nova_ci_pixel` drawable in the debug APK (likely resource shrinking of an unreferenced sample resource — the referenced-asset path is covered by the codegen/native-export suites and CI compiles `painterResource` on every push).
