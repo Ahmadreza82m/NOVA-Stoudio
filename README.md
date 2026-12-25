@@ -19,7 +19,7 @@ NOVA Studio is a mobile-first authoring environment for creating native Android 
 - Arrange nodes with touch or pointer dragging; connect a source to a destination using Connect nodes mode.
 - Select and edit node labels/types, remove nodes or connections, and adjust canvas zoom.
 - Graph structure is stored in the shared project document and automatically saved to IndexedDB.
-- This stage authors graph structure only; it does not execute logic or yet bind events to visual components.
+- Graph execution lives in the shared runtime (`runLogicGraph`): the Preview Studio binds screen-open and component events to the page's graph, runs it with steps/effects/trace, and the Logic debugger steps through sessions; a generated Android project currently exports page structure and assets, not the logic graph.
 
 ### Visual Design Studio — first implementation slice
 - Open a saved project in a phone-oriented visual editor.
@@ -51,7 +51,7 @@ NOVA Studio is a mobile-first authoring environment for creating native Android 
 - Theme switching changes the NOVA authoring workspace only; it does not force a theme onto the app being designed. The phone preview is a browser-rendered approximation, not an Android emulator or pixel-identical Compose renderer. The editor labels it as a browser preview. Page-level background, content padding and scrolling settings are stored in the project model for later native code generation.
 - Drag-and-drop depends on browser support; touch users can reorder siblings with the inspector controls.
 - Component styling and layout options are still a limited first slice. Responsive constraints, advanced layout systems, full asset-library workflows, font-family selection, component variants and full navigation behavior are not complete.
-- Component edits are applied against the latest project revision to reduce stale-state overwrites during rapid interactions. Undo/redo history snapshots the latest project state. Saves are single-flight: concurrent save requests share one operation, and edits made during an in-flight save are persisted in a follow-up pass before the editor reports success. These flows and IndexedDB persistence are implemented in code but have not yet been verified through browser runtime tests.
+- Component edits are applied against the latest project revision to reduce stale-state overwrites during rapid interactions. Undo/redo history snapshots the latest project state. Saves are single-flight: concurrent save requests share one operation, and edits made during an in-flight save are persisted in a follow-up pass before the editor reports success. These flows and IndexedDB persistence are browser-verified: save/reload persistence, an interrupted-save failure surfaced with recovery, and single-flight follow-up saves are recorded in `docs/WORKLOG.md`.
 - Browser/device runtime verification is still required for IndexedDB persistence, autosave timing, interrupted saves and touch interactions.
 
 ## Data & Backend Studio
@@ -62,11 +62,11 @@ Projects can carry a versioned data model (collections and primitive records), A
 
 ## Native code generation
 
-`@nova/nova-codegen` turns a validated project into a deterministic Android project: Gradle settings/root/app build files with pinned plugin versions, an `AndroidManifest.xml` (exported launcher activity, no missing resource references), a `MainActivity`, a shared Compose renderer (`NovaElement.kt`), one `screens/<Page>.kt` composable per page with collision-safe names, an entry `NovaGeneratedApp.kt` that renders the first page, and — when the project defines them — `DataModels.kt`, `ApiDefinitions.kt` and `AiProviders.kt`. Every generated Kotlin file declares the application namespace package.
+`@nova/nova-codegen` turns a validated project into a deterministic Android project: Gradle settings/root/app build files with pinned plugin versions, an `AndroidManifest.xml` (exported launcher activity, no missing resource references), a `MainActivity`, a shared Compose renderer (`NovaElement.kt`), one `screens/<Page>.kt` composable per page with collision-safe names, an entry `NovaGeneratedApp.kt` that renders the first page directly or, for multi-page projects, a Material3 `TabRow` page switcher, an `ImageAssets.kt` painter lookup plus `res/drawable/*` files for every exported PNG/JPEG/WebP image (rendered with `Image`, `contentDescription` and the element's fit mode), and — when the project defines them — `DataModels.kt`, `ApiDefinitions.kt` and `AiProviders.kt`. Every generated Kotlin file declares the application namespace package.
 
-Generated projects ship with the Gradle wrapper: `scripts/generate-android-project.mjs` copies `tools/gradle-wrapper/` into the output directory, and the studio's "Generate native project" ZIP bundles the same wrapper (with an executable `gradlew`). The output is a starting point that reflects the project's package, version, minSdk/targetSdk and pages.
+Generated projects ship with the Gradle wrapper: `scripts/generate-android-project.mjs` copies `tools/gradle-wrapper/` into the output directory, and the studio's "Generate native project" ZIP bundles the same wrapper (with an executable `gradlew`) together with the image bytes read from the browser's asset store. The output is a starting point that reflects the project's package, version, minSdk/targetSdk and pages.
 
-> Note: compiling the generated project requires a JDK 17+ and the Android SDK. Neither exists in this environment, so local APK/AAB compilation has not been executed; `.github/workflows/android.yml` is the intended build path.
+> Note: compiling the generated project requires a JDK 17+ and the Android SDK. Both are used in two verified paths: `.github/workflows/android.yml` (push-triggered, uploads signed APK/AAB artifacts) and a local proot Ubuntu container on this device (`./gradlew assembleDebug` → `BUILD SUCCESSFUL`, `app-debug.apk` verified with `apksigner`).
 
 ## Development
 
@@ -85,7 +85,7 @@ pnpm typecheck
 pnpm build
 ```
 
-The core suite covers project validation, versioned import/export, nested identity checks, image references, portable asset bundles and legacy bundle compatibility. These commands are available but have not yet been executed in a verified build environment.
+The core suite covers project validation, versioned import/export, nested identity checks, image references, portable asset bundles and legacy bundle compatibility. These commands run on every push in GitHub Actions (13 suites, typecheck, studio build) and locally; both are green as of the latest commit.
 
 Projects and image assets remain in the browser's IndexedDB until exported or explicitly deleted. Clearing browser site data can remove local projects; export important work regularly.
 
@@ -101,4 +101,4 @@ The current PWA shell, manifest and service-worker registration use root-relativ
 - `docs/AGENT-HANDOFF.md`: current handoff state for continuing work.
 - `docs/WORKLOG.md`: development progress log.
 
-GitHub Actions: `.github/workflows/ci.yml` runs typecheck, the core verification suite and the studio build. `.github/workflows/android.yml` generates a native Android project from `scripts/sample-nova-project.json` and builds it with Gradle (APK/AAB). The generated output can also be produced locally with `node scripts/generate-android-project.mjs scripts/sample-nova-project.json <output-dir>`; the studio dashboard offers a "Generate native project" action per project that downloads a ZIP archive of the generated files.
+GitHub Actions: `.github/workflows/ci.yml` runs typecheck, the core verification suite (13 suites) and the studio build. `.github/workflows/android.yml` generates a native Android project from `scripts/sample-nova-project.json`, builds it with Gradle (APK/AAB), signs the release outputs with the repository keystore when `ANDROID_KEYSTORE_BASE64` secrets are configured (otherwise an ephemeral CI key, with a warning) and uploads them as artifacts. The generated output can also be produced locally with `node scripts/generate-android-project.mjs scripts/sample-nova-project.json <output-dir>`; the studio dashboard offers a "Generate native project" action per project that downloads a ZIP archive of the generated files.
