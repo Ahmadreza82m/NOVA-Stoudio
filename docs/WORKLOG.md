@@ -273,3 +273,27 @@ The in-app browser's **trusted pointer input is still broken** (screenshots stay
   2. `maven.aliyun.com/repository/google` returned a transient `502 Bad Gateway` for the Compose artifacts; a retry resolved everything (`repo1.maven.org` and aliyun central were healthy throughout).
 - Open follow-up (non-blocking, documented): configure `ANDROID_KEYSTORE_BASE64` repository secrets to replace the ephemeral CI signing key.
 - **Correction to the first `aapt2` observation**: the missing `nova_ci_pixel` drawable was *not* resource shrinking (the generated `app/build.gradle.kts` sets no minify/shrink flags). The local copy at `~/AndroidProjects/nova-generated` had simply been generated **before** the image-emission feature shipped — it contained no `ImageAssets.kt` and no `res/drawable/` directory at all. Regenerating it with the current CLI produced `app/src/main/res/drawable/nova_ci_pixel.png` plus the `novaImagePainter("ci-pixel") -> painterResource(R.drawable.nova_ci_pixel)` lookup; a follow-up incremental build (`BUILD SUCCESSFUL in 1m 37s`, warm Gradle cache) then proved it: `aapt2 dump resources app-debug.apk` reports `resource 0x7f040013 drawable/nova_ci_pixel` with `res/drawable/nova_ci_pixel.png type=PNG`, and the archive lists the 69-byte file — so the image-emission path is now verified by a real local compile + resource dump, not only by CI compiling `painterResource`.
+
+## 2026-12-25 — user-reported white screen: launcher icon, theme and edge-to-edge fixes
+
+### The report
+- A user installed the locally built `app-debug.apk` and reported: **white app screen with only the app name at the top** (name recalled imprecisely — the APK's real label is `Sample NOVA Project`).
+
+### Diagnosis (static, since no device log was reachable)
+- Verified the APK is complete: `aapt2 dump badging` shows a launchable `com.example.novaapp.MainActivity`, and all generated classes (`MainActivity`, `HomeKt`, `NovaGeneratedAppKt`, `ImageAssetsKt`, `SettingsKt`, 17 total) plus every Compose entry point (`TabRowKt`, `ComponentActivityKt`, `saveable/RememberSaveableKt`) are present in the dex files.
+- Runtime log access was unavailable: standalone `adb` sees no device, `rish` reports "Shizuku is not running", no `su`, and the Android Automation MCP is not set up — so `logcat` was impossible from this host.
+- The badging output exposed **three real generator defects**:
+  1. **`icon=''`** — no launcher icon was ever generated (an existing test even asserted the manifest must NOT reference `@mipmap/ic_launcher` "that are not generated"). On Android 12+ that means a blank/white icon in the launcher and on the splash screen — matching the user's white-first impression.
+  2. **No `android:theme`** — the framework default theme shows an ActionBar, so the app label sits at the top of the screen with the Compose content below it — exactly the reported "name at the top" layout.
+  3. **No `android:supportsRtl`** and **no system-bar insets handling** — with `targetSdk` 35+, Android 15+ enforces edge-to-edge, so content can draw under the status bar without padding.
+
+### Fixes (all in `packages/nova-codegen/src/index.ts`)
+- Manifest now emits `android:icon="@mipmap/ic_launcher"`, `android:theme="@android:style/Theme.Material.Light.NoActionBar"` and `android:supportsRtl="true"`.
+- New generated resources (minSdk 26 means the adaptive icon alone covers every supported device): `res/mipmap-anydpi-v26/ic_launcher.xml`, `res/values/colors.xml` (`nova_launcher_background`), `res/drawable/nova_launcher_foreground.xml` (vector "N" mark).
+- All three `NovaGeneratedApp` branches (0/1/2+ pages) now root in `Column(modifier = Modifier.systemBarsPadding())`, which is a no-op on pre-Android-15 windows and corrects the position on edge-to-edge devices.
+- `MainActivity` gained an **offline diagnostics block**: an uncaught-exception handler writes `nova-crash.txt` to the public Download folder (via MediaStore on API 29+, app-specific storage below), and a `LaunchedEffect` writes `nova-status.txt` ("first composition completed") after the first successful composition — so a developer with shell access can distinguish crash vs. never-rendered vs. rendered-but-invisible without `logcat`.
+- **Bug found while testing**: a 0-page project did not emit `NovaGeneratedApp.kt` at all (the `pages.length > 0` guard), yet `MainActivity` calls it — the output would not compile. The entry composable is now always emitted; the raw-component fallback branch is reachable.
+
+### Verification
+- `scripts/test-nova-codegen.mjs` extended: manifest icon/theme/RTL assertions (replacing the old "must not reference an icon" test), adaptive-icon/color/foreground resource assertions, `systemBarsPadding` in all branches, and the crash/status diagnostics in `MainActivity`.
+- 13 green suites + typecheck + build; the regenerated local project emits 18 files (was 15) and `assembleDebug` re-compiles it.

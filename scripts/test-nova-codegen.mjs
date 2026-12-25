@@ -119,10 +119,42 @@ assert.ok(
   byPath.get("app/src/main/kotlin/com/example/novaapp/NovaElement.kt").includes("fun renderNovaComponents("),
   "the shared renderer helper should live in NovaElement.kt"
 );
-// The launcher activity must be exported for API 31+ and must not reference missing resources.
+// The launcher activity must be exported for API 31+ and reference only generated resources.
 const manifest = byPath.get("app/src/main/AndroidManifest.xml");
 assert.ok(manifest.includes('android:exported="true"'), "the launcher activity must declare android:exported=\"true\"");
-assert.ok(!manifest.includes("@mipmap/ic_launcher"), "the manifest must not reference launcher icons that are not generated");
+// Launcher icon: the adaptive icon must be referenced AND generated (a blank/white icon
+// was shipped before, which Android 12+ shows on the splash and launcher).
+assert.ok(manifest.includes('android:icon="@mipmap/ic_launcher"'), "the manifest must reference the launcher icon");
+assert.ok(
+  manifest.includes('android:theme="@android:style/Theme.Material.Light.NoActionBar"'),
+  "a NoActionBar theme keeps the app label out of the content area"
+);
+assert.ok(manifest.includes('android:supportsRtl="true"'), "generated apps must support right-to-left locales");
+const launcherIcon = byPath.get("app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml");
+assert.ok(launcherIcon, "the adaptive launcher icon must be generated (minSdk 26 covers every device)");
+assert.ok(launcherIcon.includes("<adaptive-icon"), "the launcher icon must be an adaptive icon");
+assert.ok(launcherIcon.includes("@color/nova_launcher_background"), "the adaptive icon needs its background color");
+assert.ok(launcherIcon.includes("@drawable/nova_launcher_foreground"), "the adaptive icon needs its foreground");
+assert.ok(
+  byPath.get("app/src/main/res/values/colors.xml").includes('name="nova_launcher_background"'),
+  "the launcher background color must be defined"
+);
+const launcherForeground = byPath.get("app/src/main/res/drawable/nova_launcher_foreground.xml");
+assert.ok(launcherForeground.includes("<vector"), "the launcher foreground must be a vector drawable");
+assert.ok(launcherForeground.includes("android:pathData"), "the launcher foreground must draw a shape");
+// Insets: Android 15+ enforces edge-to-edge, so every entry branch pads the system bars.
+const generatedAppSources = [
+  "app/src/main/kotlin/com/example/novaapp/NovaGeneratedApp.kt"
+].map(path => byPath.get(path));
+for (const source of generatedAppSources) {
+  assert.ok(source.includes("Modifier.systemBarsPadding()"), "the app root must pad system bars for edge-to-edge");
+}
+// Offline diagnostics: a crash trace and a first-composition marker land in Download.
+const mainActivity = byPath.get("app/src/main/kotlin/com/example/novaapp/MainActivity.kt");
+assert.ok(mainActivity.includes("setDefaultUncaughtExceptionHandler"), "MainActivity must capture crash traces");
+assert.ok(mainActivity.includes("nova-crash.txt"), "crashes must be written to a readable file");
+assert.ok(mainActivity.includes("LaunchedEffect"), "MainActivity must record the first successful composition");
+assert.ok(mainActivity.includes("nova-status.txt"), "the composition marker must be written to a readable file");
 // Compose compiler plugin must use the official id with declared versions in the root build.
 assert.ok(byPath.get("build.gradle.kts").includes('id("com.android.application") version'), "root build should pin the Android plugin version");
 assert.ok(byPath.get("app/build.gradle.kts").includes('id("org.jetbrains.kotlin.plugin.compose")'), "app build should use the official Compose compiler plugin id");
@@ -163,6 +195,19 @@ assert.ok(
   "the image element must carry its accessibility label into Kotlin"
 );
 assert.ok(imageHomeScreen.includes('"imageFit" to "contain"'), "the image fitting mode must be carried into Kotlin");
+
+// Single-page and empty projects also pad the system bars.
+const insetSingleProject = structuredClone(project);
+insetSingleProject.pages = [insetSingleProject.pages[0]];
+const insetSinglePage = codegen.generateAndroidProject(insetSingleProject)
+  .find(file => file.path.endsWith("NovaGeneratedApp.kt")).content;
+assert.ok(insetSinglePage.includes("Modifier.systemBarsPadding()"), "single-page apps must pad system bars too");
+assert.ok(!insetSinglePage.includes("TabRow"), "a single-page app must not show a tab bar");
+const insetEmptyProject = structuredClone(project);
+insetEmptyProject.pages = [];
+const insetEmptyEntry = codegen.generateAndroidProject(insetEmptyProject)
+  .find(file => file.path.endsWith("NovaGeneratedApp.kt")).content;
+assert.ok(insetEmptyEntry.includes("Modifier.systemBarsPadding()"), "the fallback entry must pad system bars too");
 
 // Android drawables cannot store GIF/AVIF: those assets are skipped, not corrupted.
 const gifProject = structuredClone(imageProject);
